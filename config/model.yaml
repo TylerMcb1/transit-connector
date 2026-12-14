@@ -1,0 +1,99 @@
+# Model assumptions and constants for the Transit Connection Analyzer.
+#
+# Every value here is shown on the UI "Assumptions" page. Values marked
+# ASSUMPTION are modeling choices, not measured facts (HANDOFF.md §6–7).
+# Do not change a default without proposing it in the PR description (§13).
+# Loaded and validated by src/transit/settings.py.
+
+reference:
+  loop_point:            # Clark/Lake, used for Loop distance and inbound/outbound
+    name: Clark/Lake
+    lat: 41.8857
+    lon: -87.6309
+  projected_crs: "EPSG:26916"   # UTM 16N, meters
+
+hubs:                    # §6.1
+  walk_radius_m:
+    bus: 400             # matches NITA/RTA coordination study
+    rail: 800
+  walk_speed_mps: 1.2    # ASSUMPTION
+  detour_factor: 1.3     # ASSUMPTION
+  platform_penalty_s: 60 # ASSUMPTION: any transfer involving a rail platform
+
+events:                  # §6.2
+  min_buffer_s: 60
+  max_wait_min: 60
+
+transfer_score:          # §6.3 ASSUMPTION: piecewise-linear in effective wait (minutes)
+  # (wait_min, score) breakpoints; linear between points, 0 beyond the last.
+  breakpoints:
+    - [0.0, 7.0]
+    - [2.0, 10.0]
+    - [5.0, 10.0]
+    - [10.0, 6.0]
+    - [20.0, 2.0]
+    - [60.0, 0.0]
+  frequent_headway_min: 10   # at or below this headway, score half-headway expected wait
+
+weights:                 # §6.4 (owner's ordering, revision 2)
+  priority_mode: multiplicative   # multiplicative | lexicographic
+  lexicographic_epsilon: 0.01
+  potential:             # W = base + span * pct_rank(residents + jobs)  -> 0.50–1.50
+    base: 0.50
+    span: 1.00
+  downtown:              # W = base + span * (1 - min(dist_km, D) / D)   -> 0.60–1.40
+    base: 0.60
+    span: 0.80
+    max_distance_km: 30
+  mode:                  # train = CTA 'L' or Metra; bus = CTA bus or Pace
+    train_train: 1.00
+    bus_train: 0.85
+    train_bus: 0.70
+    bus_bus: 0.55
+  time:
+    peak: 1.00
+    daytime: 0.80
+    other: 0.60
+    peak_windows: [["07:00", "09:00"], ["16:00", "18:00"]]
+    daytime_window: ["06:00", "20:00"]
+    weekend_has_peak: false        # DECISION NEEDED (§14.3); default: no weekend peak
+  ridership:             # W = base + span * pct_rank(hub_ridership)     -> 0.80–1.20
+    base: 0.80
+    span: 0.40
+  flow:                  # commute-direction modifier
+    aligned: 1.15
+    not_aligned: 1.00
+    include_metra: true            # DECISION NEEDED (§14.1); default: Metra counts as "train"
+
+catchment:               # ridership potential (§6.4)
+  rail_m: 800
+  bus_m: 400
+
+impact:                  # §6.6–6.8
+  transfer_share: 0.40   # ASSUMPTION: share of hub ridership that transfers, where no count exists
+  wait_floor_min: 1.0
+  max_pair_change: 0.30  # cap per route pair, fraction of T_pair
+  elasticity:            # demand elasticity w.r.t. waiting time (Balcombe et al. 2004, TRL593)
+    low: -0.40
+    central: -0.64
+    high: -0.90
+  car_replacement_share: 1.0   # Owner decision (§6.7); shown with disclaimer next to every CO2 figure
+  car_g_co2_per_mile: 400      # EPA typical passenger vehicle
+  weekday_to_annual: 300
+
+optimizer:               # §7
+  bounds_min:
+    cta_rail: 5
+    cta_bus: 5
+    pace: 5
+    metra: 2
+  metra_fixed_lines: []   # DECISION NEEDED (§14.5): lines that must not move; empty = all may move ±2
+  min_layover_min: 5
+  period_boundary_min_gap_ratio: 0.5
+  service_periods:
+    am: ["06:00", "09:30"]
+    midday: ["09:30", "15:30"]
+    pm: ["15:30", "19:00"]
+    evening: ["19:00", "24:00"]
+    # "early_late" is everything else (before 06:00 and after 24:00)
+  seed: 20261214
