@@ -1,0 +1,36 @@
+# Secrets: never commit (HANDOFF §13)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Local data (DuckDB files, downloaded feeds, Parquet). SOURCES.md is generated and committed.
+data/*
+!data/.gitkeep
+!data/SOURCES.md
+*.duckdb
+*.duckdb.wal
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code local settings
+.claude/settings.local.json
