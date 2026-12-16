@@ -7,6 +7,8 @@
 **Milestone / HANDOFF §:** <!-- e.g. M3, §6.3 -->
 **Related issues:** <!-- e.g. Closes #12 -->
 
+- [ ] `CHANGELOG.md` entry added (one paragraph, 3–5 sentences, dated the day this PR was opened)
+
 ## Type of change
 
 - [ ] feat
