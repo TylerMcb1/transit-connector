@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from transit.ingest.feeds import FeedSource
+from transit.ingest.feeds import StaticFeedSource
 from transit.ingest.gtfs import (
     GtfsFeedError,
     archive_path,
@@ -158,7 +158,7 @@ def test_missing_calendar_files_is_rejected(tmp_path: Path) -> None:
 
 # -- download ----------------------------------------------------------------------------
 
-SOURCE = FeedSource("cta", "Fixture", "https://example.test/google_transit.zip")
+SOURCE = StaticFeedSource("cta", "https://example.test/google_transit.zip")
 
 
 def _client(body: bytes, calls: list[str], status: int = 200) -> httpx.Client:

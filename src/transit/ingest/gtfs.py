@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from transit.ingest.feeds import FEEDS, ROUTE_TYPE_NAMES, FeedSource
+from transit.ingest.feeds import FEEDS, ROUTE_TYPE_NAMES, StaticFeedSource
 from transit.settings import get_env_settings
 from transit.storage.duckdb_repo import DuckDBRepo
 from transit.storage.duckdb_schema import GTFS_TABLES
@@ -67,7 +67,7 @@ def sha256_file(path: Path) -> str:
 
 
 def download_feed(
-    source: FeedSource,
+    source: StaticFeedSource,
     archive_dir: Path,
     feed_date: date,
     *,

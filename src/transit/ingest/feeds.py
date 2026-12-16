@@ -6,17 +6,17 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class FeedSource:
+class StaticFeedSource:
+    """A static GTFS zip download. Realtime feeds use `LiveFeedSource` (M5)."""
+
     agency_key: str  # cta | metra | pace; also the archive folder and DB key
-    name: str
     url: str
     requires_key: bool = False
 
 
-FEEDS: dict[str, FeedSource] = {
-    "cta": FeedSource(
+FEEDS: dict[str, StaticFeedSource] = {
+    "cta": StaticFeedSource(
         agency_key="cta",
-        name="Chicago Transit Authority",
         # Public download, no key. Terms: developers_license_agreement.htm inside the zip.
         url="https://www.transitchicago.com/downloads/sch_data/google_transit.zip",
     ),
