@@ -29,6 +29,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 - Never call agency APIs from tests or CI; use recorded fixtures in `tests/fixtures/` with their recording date.
 - Storage access goes through the repo interface in `transit.storage` so DuckDB → Postgres (M6) stays local.
 - Times are America/Chicago; GTFS service-day times can exceed 24:00. Coordinates are `[lon, lat]` in API output.
-- Conventional commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`), small steps, one PR per milestone (branch `m<N>-<slug>`).
+- Conventional commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`), small steps, one PR per milestone (branch `m<N>-<slug>`; work outside a milestone uses `<type>-<slug>`, e.g. `feat-add-changelog`).
+- **Every PR adds its own `CHANGELOG.md` entry**, in the same PR, at the top of the list:
+  - Heading: `## YYYY-MM-DD: <short title> ([#N](<PR URL>))`. The date is the day the PR is opened (America/Chicago).
+  - Body: one paragraph, 3–5 sentences: what changed and why, in plain language. No bullet lists.
+  - The PR number is unknown until the PR exists: write the heading without it, then add the link in a follow-up commit right after `gh pr create`.
+  - If a PR's scope changes before merge, update its entry.
 - CI must stay green: ruff, mypy, pytest, and web lint/typecheck/tests/build. Coverage gate (≥ 80% on `scoring/`, `optimize/`, `impact/`) is added when those packages get code (M3).
 - `web/` pins TypeScript 6.0.x because `typescript-eslint` does not yet support TS 7; bump when it does.

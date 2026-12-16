@@ -1,0 +1,29 @@
+# Changelog
+
+One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
+saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
+
+## 2026-12-15: Add this changelog
+
+Adds `CHANGELOG.md` with an entry for every pull request merged so far, so the project's history
+can be read without digging through PRs. Adds a rule to `CLAUDE.md` that every new PR includes
+its own changelog entry, and a matching checkbox to the PR template. No code or data changes.
+
+## 2026-12-15: Add static CTA GTFS feed support ([#2](https://github.com/TylerMcb1/transit-connector/pull/2))
+
+Adds the first data pipeline: it downloads CTA's public schedule feed, archives the zip by date,
+and loads it into DuckDB, covering both 'L' and bus (3.16 million stop times in under a second).
+All agencies share one set of `gtfs_*` tables keyed by `agency_key`, and stop times are stored
+as seconds after the start of the service day so trips after midnight stay in order. A reload
+replaces the agency's data in one transaction, so a failed load leaves the previous feed in
+place. The database is reached only through a small storage interface, so the planned move to
+Postgres in M6 stays contained.
+
+## 2026-12-14: Repository setup, M0 ([#1](https://github.com/TylerMcb1/transit-connector/pull/1))
+
+Sets up the project: Python 3.15.3 managed with `uv` (every dependency has a ready-made 3.15
+build), plus ruff, strict mypy, pytest and pre-commit hooks. Adds `config/model.yaml` holding
+every modeling default from the handoff, loaded and validated through typed settings, with tests
+that keep the priority order intact. Scaffolds the React + TypeScript frontend and adds GitHub
+Actions CI, which runs separate Python and web jobs on every pull request. Also adds the PR
+template, `.env.example`, `README.md` and `CLAUDE.md`.
