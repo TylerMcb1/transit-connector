@@ -203,3 +203,56 @@ def test_cli_loads_local_zip(
     out = capsys.readouterr().out
     assert "service dates: 2026-11-01 → 2027-01-02" in out
     assert "gtfs_stop_times" in out
+
+
+# -- feeds published under a changing link (Pace) -----------------------------------------
+
+PAGE_SOURCE = StaticFeedSource(
+    "pace", "https://example.test/data-services", link_pattern=r"/GTFS\.zip$"
+)
+
+
+def _page_client(page_html: str, zip_body: bytes, calls: list[str]) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if request.url.path == "/data-services":
+            return httpx.Response(200, text=page_html)
+        if request.url.path == "/files/2026-12/GTFS.zip":
+            return httpx.Response(200, content=zip_body)
+        return httpx.Response(404)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_download_follows_link_on_page(tmp_path: Path, feed_zip: Path) -> None:
+    page = (
+        '<a href="https://gtfs.org/documentation/schedule/reference/">spec</a>'
+        '<a href="/files/2026-12/GTFS.zip">Pace Bus GTFS</a>'
+    )
+    calls: list[str] = []
+    with _page_client(page, feed_zip.read_bytes(), calls) as client:
+        path = download_feed(PAGE_SOURCE, tmp_path, FEED_DATE, client=client)
+        download_feed(PAGE_SOURCE, tmp_path, FEED_DATE, client=client)  # cached: no requests
+    assert path == tmp_path / "pace" / "2026-12-14.zip"
+    assert path.read_bytes() == feed_zip.read_bytes()
+    assert calls == [
+        "https://example.test/data-services",
+        "https://example.test/files/2026-12/GTFS.zip",
+    ]
+
+
+def test_download_fails_clearly_when_link_missing(tmp_path: Path) -> None:
+    with (
+        _page_client("<p>Feed temporarily unavailable</p>", b"", []) as client,
+        pytest.raises(GtfsFeedError, match="no link matching"),
+    ):
+        download_feed(PAGE_SOURCE, tmp_path, FEED_DATE, client=client)
+
+
+def test_download_refuses_link_to_another_host(tmp_path: Path) -> None:
+    page = '<a href="https://elsewhere.test/files/GTFS.zip">GTFS</a>'
+    with (
+        _page_client(page, b"", []) as client,
+        pytest.raises(GtfsFeedError, match="off"),
+    ):
+        download_feed(PAGE_SOURCE, tmp_path, FEED_DATE, client=client)

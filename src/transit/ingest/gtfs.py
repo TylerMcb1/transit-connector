@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
+import re
 import shutil
 import sys
 import tempfile
@@ -20,6 +22,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
+from urllib.parse import urljoin, urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -35,6 +38,7 @@ USER_AGENT = "transit-connector/0.1 (open-source transit analysis)"
 KNOWN_FILES = {t.file for t in GTFS_TABLES}
 REQUIRED_FILES = {t.file for t in GTFS_TABLES if t.required}
 CALENDAR_FILES = {"calendar.txt", "calendar_dates.txt"}
+HREF = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 
 class GtfsFeedError(ValueError):
@@ -66,6 +70,30 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def resolve_zip_url(source: StaticFeedSource, http: httpx.Client) -> str:
+    """The zip URL to download: `source.url`, or the matching link on that page.
+
+    A resolved link must stay on the page's host, so an edited page cannot send us elsewhere.
+    """
+    if source.link_pattern is None:
+        return source.url
+    resp = http.get(source.url)
+    resp.raise_for_status()
+    pattern = re.compile(source.link_pattern, re.IGNORECASE)
+    page_url = str(resp.url)
+    for href in HREF.findall(resp.text):
+        link = urljoin(page_url, html.unescape(href).strip())
+        if not pattern.search(urlparse(link).path):
+            continue
+        if urlparse(link).hostname != urlparse(page_url).hostname:
+            raise GtfsFeedError(f"{source.agency_key}: feed link {link} is off {page_url}'s host")
+        return link
+    raise GtfsFeedError(
+        f"{source.agency_key}: no link matching {source.link_pattern!r} on {source.url}; "
+        "the page may have changed (use --zip to load a file you downloaded)"
+    )
+
+
 def download_feed(
     source: StaticFeedSource,
     archive_dir: Path,
@@ -91,7 +119,8 @@ def download_feed(
         transport=httpx.HTTPTransport(retries=3),
     )
     try:
-        with http.stream("GET", source.url) as resp:
+        url = resolve_zip_url(source, http)
+        with http.stream("GET", url) as resp:
             resp.raise_for_status()
             with tmp.open("wb") as f:
                 for chunk in resp.iter_bytes():
@@ -102,7 +131,7 @@ def download_feed(
 
     if not zipfile.is_zipfile(tmp):
         tmp.unlink()
-        raise GtfsFeedError(f"{source.agency_key}: download from {source.url} is not a zip file")
+        raise GtfsFeedError(f"{source.agency_key}: download from {url} is not a zip file")
     tmp.replace(dest)
     return dest
 
