@@ -72,6 +72,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is fine in tests
+# SQL is built from table/column names in duckdb_schema.py (our constants); data values are bound
+# parameters or escaped with _sql_str/_ident.
+"src/transit/storage/duckdb_repo.py" = ["S608"]
 
 # ---------- mypy ----------
 [tool.mypy]

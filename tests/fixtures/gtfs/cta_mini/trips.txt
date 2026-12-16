@@ -1,0 +1,4 @@
+route_id,service_id,trip_id,direction_id,block_id,shape_id,direction,schd_trip_id
+Red,WK,R1,1,B1,S1,South,900
+Red,WK,R2,1,B1,S1,South,901
+22,SA,B1,0,,,North,902

@@ -1,0 +1,6 @@
+trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,shape_dist_traveled
+R1,7:05:00,7:05:30,30374,1,0,0
+R1,07:07:00,07:07:00,30375,2,0,1200.5
+R2,25:10:00,25:10:30,30374,1,0,0
+R2,,,30375,2,0,1200.5
+B1,12:00:00,12:00:00,1801,1,0,

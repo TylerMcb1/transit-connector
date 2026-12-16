@@ -38,6 +38,7 @@ class EnvSettings(BaseSettings):
     r2_bucket: str | None = None
 
     database_url: SecretStr | None = None  # Neon (from M6); unset = use DuckDB
+    data_dir: Path = Path("./data")  # local data root; raw downloads go under data_dir/raw
     duckdb_path: Path = Path("./data/transit.duckdb")
     app_env: Literal["local", "prod"] = "local"
 

@@ -1,0 +1,5 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station,wheelchair_boarding
+40380,,Clark/Lake,41.885737,-87.630886,1,,1
+30374,,"Clark/Lake (Subway, Southbound)",41.885737,-87.630886,0,40380,1
+30375,,Lake (Red Line),41.884809,-87.627813,0,,1
+1801,1801,Clark & Lake,41.885900,-87.631100,0,,1
