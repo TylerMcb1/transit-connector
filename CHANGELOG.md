@@ -3,7 +3,16 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-15: Add this changelog
+## 2026-12-16: Add static Pace GTFS feed ([#4](https://github.com/TylerMcb1/transit-connector/pull/4))
+
+Adds Pace's suburban bus schedule to the ingest pipeline, alongside CTA. Pace posts its feed
+under a link that changes every month, so a feed source can now point at Pace's data page and
+pick up the current download link from it, as long as the link stays on Pace's own site. The
+feed loads with no other changes: 134 bus routes, 14,291 trips and 734,857 stop times. This PR
+also adds a writing rule to `CLAUDE.md` about citing planning documents, and applies it to the
+files it touches.
+
+## 2026-12-15: Add a changelog ([#3](https://github.com/TylerMcb1/transit-connector/pull/3))
 
 Adds `CHANGELOG.md` with an entry for every pull request merged so far, so the project's history
 can be read without digging through PRs. Adds a rule to `CLAUDE.md` that every new PR includes
@@ -23,7 +32,7 @@ Postgres in M6 stays contained.
 
 Sets up the project: Python 3.15.3 managed with `uv` (every dependency has a ready-made 3.15
 build), plus ruff, strict mypy, pytest and pre-commit hooks. Adds `config/model.yaml` holding
-every modeling default from the handoff, loaded and validated through typed settings, with tests
+every modeling default, loaded and validated through typed settings, with tests
 that keep the priority order intact. Scaffolds the React + TypeScript frontend and adds GitHub
 Actions CI, which runs separate Python and web jobs on every pull request. Also adds the PR
 template, `.env.example`, `README.md` and `CLAUDE.md`.

@@ -24,7 +24,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## Conventions
 
-- All model constants live in `config/model.yaml`, loaded through `transit.settings` (pydantic, `extra="forbid"`). Never hard-code a §6–7 value in code. Never change a default without proposing it in the PR.
+- All model constants live in `config/model.yaml`, loaded through `transit.settings` (pydantic, `extra="forbid"`). Never hard-code a modeling constant in code. Never change a default without proposing it in the PR.
 - Secrets come from env vars (`.env` locally, see `.env.example`). Never commit `.env` or keys.
 - Never call agency APIs from tests or CI; use recorded fixtures in `tests/fixtures/` with their recording date.
 - Storage access goes through the repo interface in `transit.storage` so DuckDB → Postgres (M6) stays local.
@@ -35,5 +35,6 @@ npm run lint && npm run typecheck && npm test && npm run build
   - Body: one paragraph, 3–5 sentences: what changed and why, in plain language. No bullet lists.
   - The PR number is unknown until the PR exists: write the heading without it, then add the link in a follow-up commit right after `gh pr create`.
   - If a PR's scope changes before merge, update its entry.
+- **No `§` and no references to `HANDOFF.md`** in code, comments, docstrings, config or docs (`HANDOFF.md` will be removed). Describe the rule or value itself instead of citing a section. PR descriptions may mention `HANDOFF.md` while it is still in the repository, without `§` (write "section 6.3").
 - CI must stay green: ruff, mypy, pytest, and web lint/typecheck/tests/build. Coverage gate (≥ 80% on `scoring/`, `optimize/`, `impact/`) is added when those packages get code (M3).
 - `web/` pins TypeScript 6.0.x because `typescript-eslint` does not yet support TS 7; bump when it does.
