@@ -73,7 +73,7 @@ Expected monthly total: **≈ $7–10** (Railway) + optional domain (~$1/month a
 ```
 CTA_TRAIN_TRACKER_KEY=      # CTA Developer Center
 CTA_GTFS_RT_KEY=            # same key system as Train Tracker; confirm on CTA site
-METRA_API_TOKEN=            # Metra developer license form; realtime feeds only (static schedule needs no key)
+METRA_API_TOKEN=            # Metra developer license form
 R2_ACCOUNT_ID= R2_ACCESS_KEY_ID= R2_SECRET_ACCESS_KEY= R2_BUCKET=
 DATABASE_URL=               # Neon (from M6); unset = use DuckDB
 DUCKDB_PATH=./data/transit.duckdb
@@ -127,7 +127,7 @@ Rules:
 | Agency | Source | Key? |
 | --- | --- | --- |
 | CTA | https://transitchicago.com/developers/gtfs | No |
-| Metra | https://schedules.metrarail.com/gtfs/schedule.zip (zip download; the old gtfsapi.metrarail.com host no longer responds; docs: https://legacy.metra.com/metra-gtfs-api) | No for the static schedule. Metra's developer license (https://metra.com/developers) still governs use: redistribute only from our own host. The realtime feeds need `METRA_API_TOKEN` (5.2). |
+| Metra | https://schedules.metrarail.com/gtfs/schedule.zip (zip download; the old gtfsapi.metrarail.com host no longer responds; docs: https://legacy.metra.com/metra-gtfs-api) | No |
 | Pace | https://pacebus.com/route-timetable-data-services (zip download) | No |
 
 Backups and archives: Transitland (https://www.transit.land) and Mobility Database (https://mobilitydatabase.org). Archive every downloaded zip to R2 under `gtfs/{agency}/{YYYY-MM-DD}.zip`.
