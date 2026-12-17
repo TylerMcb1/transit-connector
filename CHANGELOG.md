@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-16: Archive feeds to R2 and generate SOURCES.md
+## 2026-12-16: Archive feeds to R2 and generate SOURCES.md ([#6](https://github.com/TylerMcb1/transit-connector/pull/6))
 
 Finishes the static ingest milestone. When the R2 settings are all present, each downloaded feed
 zip is now also uploaded to the bucket under `gtfs/{agency}/{date}.zip`; with none set, the local
