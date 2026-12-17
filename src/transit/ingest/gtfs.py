@@ -1,4 +1,4 @@
-"""Static GTFS ingest: download, archive, and load a feed into the repo (HANDOFF §5.1, M1).
+"""Static GTFS ingest: download, archive, and load a feed into the repo (M1).
 
 Downloads are archived locally under `{DATA_DIR}/raw/gtfs/{agency}/{YYYY-MM-DD}.zip`, the same
 key layout used for R2 (`gtfs/{agency}/{YYYY-MM-DD}.zip`).

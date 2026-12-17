@@ -1,4 +1,4 @@
-"""Static GTFS feed sources (HANDOFF §5.1)."""
+"""Static GTFS feed sources: where each agency publishes its schedule zip."""
 
 from __future__ import annotations
 
