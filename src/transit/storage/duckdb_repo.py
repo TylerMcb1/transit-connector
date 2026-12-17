@@ -132,6 +132,15 @@ class DuckDBRepo:
             raise ValueError(f"{agency_key}: failed to load {table.file}: {e}") from e
 
     # -- reads -----------------------------------------------------------------------------
+    def list_feeds(self) -> list[FeedMeta]:
+        rows = self.con.execute(
+            """
+            SELECT agency_key, feed_date, sha256, size_bytes, source_url, archive_path
+            FROM gtfs_feeds ORDER BY agency_key
+            """
+        ).fetchall()
+        return [FeedMeta(r[0], r[1], r[2], int(r[3]), r[4], r[5]) for r in rows]
+
     def gtfs_row_counts(self, agency_key: str) -> dict[str, int]:
         counts: dict[str, int] = {}
         for table in GTFS_TABLES:

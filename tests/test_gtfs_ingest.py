@@ -19,6 +19,7 @@ from transit.ingest.gtfs import (
     ingest_feed,
     main,
 )
+from transit.settings import get_env_settings
 from transit.storage.duckdb_repo import DuckDBRepo
 
 FIXTURE = Path(__file__).parent / "fixtures" / "gtfs" / "cta_mini"
@@ -196,8 +197,13 @@ def test_download_raises_on_http_error(tmp_path: Path) -> None:
 
 
 def test_cli_loads_local_zip(
-    feed_zip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    feed_zip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    get_env_settings.cache_clear()
     db = tmp_path / "t.duckdb"
     assert main(["--agency", "cta", "--zip", str(feed_zip), "--db", str(db)]) == 0
     out = capsys.readouterr().out

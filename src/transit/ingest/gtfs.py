@@ -1,11 +1,13 @@
 """Static GTFS ingest: download, archive, and load a feed into the repo (M1).
 
-Downloads are archived locally under `{DATA_DIR}/raw/gtfs/{agency}/{YYYY-MM-DD}.zip`, the same
-key layout used for R2 (`gtfs/{agency}/{YYYY-MM-DD}.zip`).
+Downloads are archived locally under `{DATA_DIR}/raw/gtfs/{agency}/{YYYY-MM-DD}.zip`. When the
+`R2_*` settings are all set, each downloaded zip is also uploaded to the R2 bucket under
+`gtfs/{agency}/{YYYY-MM-DD}.zip`. Every run rewrites `{DATA_DIR}/SOURCES.md`.
 
 Usage:
     uv run python -m transit.ingest.gtfs --agency cta              # download (once per day) + load
     uv run python -m transit.ingest.gtfs --agency cta --zip FILE   # load a local zip
+    uv run python -m transit.ingest.gtfs --agency cta --no-upload  # skip the R2 upload
 """
 
 from __future__ import annotations
@@ -28,7 +30,9 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from transit.ingest.feeds import FEEDS, ROUTE_TYPE_NAMES, StaticFeedSource
+from transit.ingest.sources import write_sources
 from transit.settings import get_env_settings
+from transit.storage.archive import archive_from_env
 from transit.storage.duckdb_repo import DuckDBRepo
 from transit.storage.duckdb_schema import GTFS_TABLES
 from transit.storage.repo import FeedMeta, RouteTypeSummary, ServiceCoverage, TransitRepo
@@ -56,6 +60,11 @@ class IngestResult:
 
 def chicago_today() -> date:
     return datetime.now(CHICAGO).date()
+
+
+def archive_key(agency_key: str, feed_date: date) -> str:
+    """Object key of a feed zip in the remote archive."""
+    return f"gtfs/{agency_key}/{feed_date.isoformat()}.zip"
 
 
 def archive_path(archive_dir: Path, agency_key: str, feed_date: date) -> Path:
@@ -212,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--agency", required=True, choices=sorted(FEEDS))
     parser.add_argument("--zip", type=Path, help="load this local zip instead of downloading")
     parser.add_argument("--force-download", action="store_true", help="re-download today's feed")
+    parser.add_argument("--no-upload", action="store_true", help="do not upload to R2")
     parser.add_argument("--db", type=Path, help="DuckDB file (default: DUCKDB_PATH)")
     args = parser.parse_args(argv)
 
@@ -227,7 +237,17 @@ def main(argv: list[str] | None = None) -> int:
 
     with DuckDBRepo(args.db or env.duckdb_path) as repo:
         result = ingest_feed(repo, source.agency_key, zip_path, feed_date, source_url=url)
+        sources_path = write_sources(repo, FEEDS, env.data_dir / "SOURCES.md")
     print(format_summary(result))
+
+    archive = None if args.no_upload or args.zip else archive_from_env(env)
+    if archive:
+        key = archive_key(source.agency_key, feed_date)
+        archive.upload(zip_path, key)
+        print(f"  archived to R2: {archive.bucket}/{key}")
+    else:
+        print("  archive: local only (R2 upload skipped or not configured)")
+    print(f"  sources: {sources_path}")
     return 0
 
 

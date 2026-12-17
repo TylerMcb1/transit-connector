@@ -3,6 +3,14 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-16: Archive feeds to R2 and generate SOURCES.md
+
+Finishes the static ingest milestone. When the R2 settings are all present, each downloaded feed
+zip is now also uploaded to the bucket under `gtfs/{agency}/{date}.zip`; with none set, the local
+archive is used as before, and a `--no-upload` flag skips it. Every run also rewrites
+`data/SOURCES.md`, listing each loaded feed with its URL, retrieval date, checksum and license.
+Tests use a fake S3 client, so no credentials or network are needed.
+
 ## 2026-12-16: Add static Metra GTFS feed ([#5](https://github.com/TylerMcb1/transit-connector/pull/5))
 
 Adds Metra's commuter rail schedule to the ingest pipeline, alongside CTA and Pace. The schedule
