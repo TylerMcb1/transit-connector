@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-16: Add static Metra GTFS feed
+## 2026-12-16: Add static Metra GTFS feed ([#5](https://github.com/TylerMcb1/transit-connector/pull/5))
 
 Adds Metra's commuter rail schedule to the ingest pipeline, alongside CTA and Pace. The schedule
 downloads without a key, and the loader needed no changes. Metra formats its files differently
