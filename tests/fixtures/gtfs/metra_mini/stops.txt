@@ -1,0 +1,3 @@
+stop_id, stop_name, stop_desc, stop_lat, stop_lon, zone_id, wheelchair_boarding
+AURORA, Aurora, ,41.7605556,-88.3086111,4,1
+CUS, Chicago Union Station, ,41.8786111,-87.6400000,1,1

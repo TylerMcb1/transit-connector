@@ -31,6 +31,13 @@ FEEDS: dict[str, StaticFeedSource] = {
         url="https://www.pacebus.com/route-timetable-data-services",
         link_pattern=r"/GTFS\.zip$",
     ),
+    "metra": StaticFeedSource(
+        agency_key="metra",
+        # The static schedule downloads without a key (the realtime feeds need METRA_API_TOKEN).
+        # Use is governed by Metra's developer license (metra.com/developers): data must be
+        # redistributed through our own host, never by sending users to Metra's servers.
+        url="https://schedules.metrarail.com/gtfs/schedule.zip",
+    ),
 }
 
 # GTFS route_type codes used in the region.

@@ -1,0 +1,5 @@
+trip_id, arrival_time, departure_time, stop_id, stop_sequence, pickup_type, drop_off_type, center_boarding, south_boarding, bikes_allowed, notice
+BNSF_BN1200_V4_A,  04:00:01,  04:00:01,  AURORA,  1,  0,  0,  0,  0,  1,  0
+BNSF_BN1200_V4_A,  05:12:00,  05:12:00,  CUS,  2,  0,  0,  0,  0,  1,  0
+BNSF_BN1299_V4_A,  25:30:00,  25:30:00,  CUS,  1,  0,  0,  0,  0,  1,  0
+BNSF_BN1299_V4_A,  26:35:00,  26:35:00,  AURORA,  2,  0,  0,  0,  0,  1,  0

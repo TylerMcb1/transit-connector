@@ -127,7 +127,7 @@ Rules:
 | Agency | Source | Key? |
 | --- | --- | --- |
 | CTA | https://transitchicago.com/developers/gtfs | No |
-| Metra | Metra GTFS API, https://gtfsapi.metrarail.com (docs: https://legacy.metra.com/metra-gtfs-api) | Yes (license agreement: https://metra.com/developers) |
+| Metra | https://schedules.metrarail.com/gtfs/schedule.zip (zip download; the old gtfsapi.metrarail.com host no longer responds; docs: https://legacy.metra.com/metra-gtfs-api) | No |
 | Pace | https://pacebus.com/route-timetable-data-services (zip download) | No |
 
 Backups and archives: Transitland (https://www.transit.land) and Mobility Database (https://mobilitydatabase.org). Archive every downloaded zip to R2 under `gtfs/{agency}/{YYYY-MM-DD}.zip`.
@@ -138,7 +138,7 @@ Backups and archives: Transitland (https://www.transit.land) and Mobility Databa
 | --- | --- | --- |
 | CTA GTFS-Realtime (beta), https://transitdata.transitchicago.com/ | 'L' vehicle positions, trip updates | Key passed as `?key=`. Prefer this for uniform protobuf parsing. |
 | CTA Train Tracker Locations API (`ttpositions`), docs: https://www.transitchicago.com/developers/traintracker/ | Fallback for 'L' positions | Default limit 50,000 transactions/day. At 30 s polling: 2,880 calls/day per request. If one call per route is needed (8 routes), that is 23,040/day, still under the limit. Confirm multi-route syntax in the docs. |
-| Metra GTFS-Realtime (same Metra API) | Train positions, trip updates | Transitland lists auth as `api_token` query param. Confirm exact endpoint paths in Metra docs. |
+| Metra GTFS-Realtime, host `gtfspublic.metrarr.com` | Train positions, trip updates | Returns 401 without a token (checked 2026-12-15), so `METRA_API_TOKEN` is needed here. Transitland lists auth as `api_token` query param. Confirm exact endpoint paths in Metra docs. |
 | Pace | Not in live mode for v1 | Pace live data availability via GTFS-RT is unconfirmed; schedule-only. |
 
 Buses are not shown as live vehicles in v1 (scope: "Metra/L cars"). CTA buses and Pace still count in transfer scoring from schedules.
