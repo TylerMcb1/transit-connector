@@ -63,13 +63,8 @@ class Reference(_Strict):
     projected_crs: str
 
 
-class WalkRadius(_Strict):
-    bus: float = Field(gt=0)
-    rail: float = Field(gt=0)
-
-
 class Hubs(_Strict):
-    walk_radius_m: WalkRadius
+    hub_radius_m: float = Field(gt=0)
     walk_speed_mps: float = Field(gt=0)
     detour_factor: float = Field(ge=1)
     platform_penalty_s: float = Field(ge=0)

@@ -173,8 +173,14 @@ All constants below live in `config/model.yaml`, are loaded via a typed settings
 
 ### 6.1 Transfer hubs
 
-- A **hub** is a cluster of stops from one or more routes within walking distance. Build it with a spatial join. Defaults match the NITA/RTA coordination study so results are comparable: stops within **400 m** for bus/local stops and **800 m** for rail stations (`walk_radius_m.bus = 400`, `walk_radius_m.rail = 800`). Longer walks are already penalized through walk time.
-- Spatial math: in DuckDB, project lat/lon to **EPSG:26916 (UTM 16N)** so distances are in meters; in PostGIS, use `geography` + `ST_DWithin(a, b, meters)`.
+- A **hub** is a cluster of stops from one or more routes within walking distance of a **seed stop**. Every hub has the same fixed radius, `hub_radius_m = 200` (**ASSUMPTION**), measured from the seed to each member stop. The goal is to optimize transfers that already exist, not to create new ones by rewarding long walks, so the radius stays short. The NITA/RTA coordination study used 400 m for bus and 800 m for rail; larger or variable hub sizes are deferred to M4, which is why the radius is a single value for now.
+- **Building hubs** (owner's rules, revision 3):
+  1. **Seeds.** Every rail station is a seed first. Stops no rail seed reaches then seed further hubs, busiest stop first, so bus-only hubs exist.
+  2. **Assignment.** Each non-seed stop joins the nearest seed within `hub_radius_m`. The radius is always measured from the seed, never from a member that joined later, so a hub cannot grow by chaining.
+  3. **One hub per stop.** Every stop belongs to exactly one hub.
+  4. **One stop per route-direction per hub.** Two stops served by the same route in the same direction cannot be in the same hub; if both qualify, keep the one closer to the seed. Opposite directions of the same route may both be in a hub, since each bus direction has its own stop.
+- **Stops and stations.** A rail station's platform stops (GTFS child stops with a `parent_station`) are merged into one stop, served by every line using any of its platforms. Bus stops stay one per side of the street. A stop counts as rail if a route with `route_type` 1 or 2 serves it. Stops with no scheduled service are ignored.
+- **Distance.** Project lat/lon to **EPSG:26916 (UTM 16N)** and use the straight-line distance formula on the projected coordinates, in meters (error under 0.1% at hub scale). Do not apply the distance formula to raw degrees: at Chicago's latitude a degree of longitude is about 83.0 km and a degree of latitude about 111.1 km, which would overstate east-west distances by about a third. In PostGIS, use `geography` + `ST_DWithin(a, b, meters)`.
 - Walk time between two stops: `walk_s = distance_m / walk_speed_mps × detour_factor`, defaults `walk_speed_mps = 1.2`, `detour_factor = 1.3`, plus `platform_penalty_s` (default 60 s for any transfer involving a rail platform). **ASSUMPTION**.
 - Record for every route pair: `in_network` vs `cross_network` (for reporting only; **no weight difference**), and the **mode pair**: `train→train`, `bus→train`, `train→bus`, `bus→bus`. "Train" = CTA 'L' or Metra; "bus" = CTA bus or Pace.
 - Record the **direction relative to the Loop** for each rail route-direction at the hub: `inbound` if the train's next stops get closer to the Loop reference point (Clark/Lake, 41.8857, −87.6309), `outbound` if farther. Compute from stop sequences; do not rely on GTFS `direction_id` meaning.
@@ -233,7 +239,7 @@ W_flow      = 1.15 if commute-aligned else 1.00                              rat
 Definitions:
 
 - `pct_rank` = percentile rank (0–1) across all hubs.
-- **Catchment** for ridership potential: 800 m around rail stations, 400 m around bus-only hubs (same as §6.1). Residents from ACS block groups and jobs from LODES, apportioned by area overlap.
+- **Catchment** for ridership potential: 800 m around rail stations, 400 m around bus-only hubs (the NITA/RTA catchments, independent of the hub radius in §6.1). Residents from ACS block groups and jobs from LODES, apportioned by area overlap.
 - **Loop distance**: from the hub centroid to Clark/Lake (41.8857, −87.6309). `D` default 30 km.
 - **Time of day** uses the arrival time of the first leg (`t_arr`). Peak: 07:00–09:00 and 16:00–18:00. Daytime: 06:00–20:00 outside peak. Other: everything else, including after-midnight service (GTFS times ≥ 24:00). Weekday weights by default; Saturday and Sunday use the daytime/other factors only (no peak), configurable.
 - **Existing ridership**: each agency's numbers are percentile-ranked within that agency first (§5.3), then the hub value is the maximum of its members' ranks (so one busy station makes the hub busy, regardless of how many quiet stops are nearby).
@@ -467,9 +473,9 @@ CORS: allow only the Pages domain and localhost. Rate-limit public endpoints lig
 | --- | --- | --- |
 | M0 | Repo setup | `uv` env on 3.15.3 resolves (§2.1); ruff, mypy, pytest, pre-commit; CI green on an empty test; `.env.example`; CLAUDE.md. |
 | M1 | Static ingest | All three GTFS feeds load into DuckDB; archived to R2 locally-configurable; row counts and service-date coverage printed; tests on a fixture feed. |
-| M2 | Hubs | Cross-agency and in-network hubs built with walk times; GeoJSON export; spot-check list of 10 known hubs (e.g., Clinton/Ogilvie, Union Station, Davis/Evanston, Jefferson Park, Forest Park) passes. |
+| M2 | Hubs | Cross-agency and in-network hubs built with walk times; GeoJSON export; spot-check list of 8 known hubs (Union Station, Clark/Lake, Davis/Evanston, Rosemont, Jefferson Park, Museum Campus/11th Street, O'Hare, Midway) passes. |
 | M3 | Baseline scoring | Event table, transfer scores, weights, hub and network TQI; ridership + census + NTD ingested; worst-20 report generated. **First portfolio-ready checkpoint** (notebook/Streamlit-free: a static report is fine). |
-| M4 | Optimizer | Local search with constraints; toy-network tests prove known optima; full-region run under time budget; optimized TQI and offsets produced. |
+| M4 | Optimizer | Local search with constraints; toy-network tests prove known optima; full-region run under time budget; optimized TQI and offsets produced. **Variable hub size**: hub radius may differ by hub and mode (replacing the fixed 200 m of §6.1; the NITA/RTA 400 m bus / 800 m rail values are the natural starting point), with the change in hub membership and TQI reported against the fixed-radius baseline. |
 | M5 | API + live poller | FastAPI endpoints (§8) from DuckDB/R2 artifacts; poller with backoff and stale handling; Parquet flush to R2; deployed on Railway; cost guardrails set. |
 | M6 | Postgres migration | Neon project with PostGIS; repo layer swap via `DATABASE_URL`; parity tests (same TQI from both backends within 1e-9); nightly writes to Neon. |
 | M7 | Frontend live mode | Map, vehicles, hubs, hub panel, freshness indicator; deployed to Pages. |
@@ -507,7 +513,7 @@ Commit in small, reviewable steps with conventional commit messages. Open a PR p
 
 ## 14. Open decisions for the owner
 
-Resolved in revision 2: priority order (§6.4), cross-network treated equally (§6.4), elasticity sources (§6.6), car-replacement share = 1.0 with on-screen statement (§6.7), walk radius aligned with NITA (§6.1).
+Resolved in revision 2: priority order (§6.4), cross-network treated equally (§6.4), elasticity sources (§6.6), car-replacement share = 1.0 with on-screen statement (§6.7), hub radius fixed at 200 m for every hub, with variable hub size planned for M4 (§6.1, §11).
 
 Still open:
 

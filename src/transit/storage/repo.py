@@ -37,12 +37,37 @@ class RouteTypeSummary:
     trips: int
 
 
+@dataclass(frozen=True)
+class StopServiceRow:
+    """One (stop, route, direction) combination that has scheduled service.
+
+    The parent_* fields describe the stop's parent station when it has one (rail platforms).
+    """
+
+    agency_key: str
+    stop_id: str
+    stop_name: str
+    lat: float
+    lon: float
+    parent_id: str | None
+    parent_name: str | None
+    parent_lat: float | None
+    parent_lon: float | None
+    route_id: str
+    direction_id: int | None
+    route_type: int
+
+
 class TransitRepo(Protocol):
     def load_gtfs_feed(self, meta: FeedMeta, files: Mapping[str, Path]) -> None:
         """Atomically replace an agency's GTFS tables with the given files.
 
         `files` maps GTFS file names (e.g. "stops.txt") to extracted CSV paths.
         """
+        ...
+
+    def stop_service(self) -> list[StopServiceRow]:
+        """Every (stop, route, direction) with scheduled service, for all loaded agencies."""
         ...
 
     def list_feeds(self) -> list[FeedMeta]:

@@ -8,6 +8,8 @@ dependencies = [
     # GTFS parsing (HANDOFF §2)
     "pandas>=3.1",
     "gtfs-kit>=10",
+    # Map projection for hub distances (already installed through gtfs-kit)
+    "pyproj>=3.7",
     # Realtime decoding
     "gtfs-realtime-bindings>=1.0",
     # Storage (DuckDB first; Postgres arrives in M6)
