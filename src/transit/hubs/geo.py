@@ -1,10 +1,7 @@
 """Distances and walk times between stops.
 
 Distances are measured in metres on the projected map (the CRS in `reference.projected_crs`,
-UTM zone 16N), using the ordinary straight-line distance formula. Raw longitude/latitude must not
-be used for this: at Chicago's latitude a degree of longitude is about 83.0 km but a degree of
-latitude is about 111.1 km, so a "distance" computed straight from degrees would overstate
-east-west gaps by roughly a third.
+UTM zone 16N), using the ordinary straight-line distance formula.
 """
 
 from __future__ import annotations
