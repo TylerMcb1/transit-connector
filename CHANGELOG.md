@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-18: Build transfer hubs and label rail direction relative to the Loop
+## 2026-12-18: Build transfer hubs and label rail direction relative to the Loop ([#8](https://github.com/TylerMcb1/transit-connector/pull/8))
 
 Groups every stop into a transfer hub using the agreed rules: rail stations seed first, each
 stop joins the nearest seed within 200 m of it, every stop is in exactly one hub, and a hub holds
