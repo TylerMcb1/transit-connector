@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-17: Add stop and distance model for hubs
+## 2026-12-17: Add stop and distance model for hubs ([#7](https://github.com/TylerMcb1/transit-connector/pull/7))
 
 Starts the hubs milestone with the two building blocks hub clustering will need. A new stop model
 merges rail platforms into stations and records which routes and directions serve each stop, and
