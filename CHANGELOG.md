@@ -3,6 +3,16 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-17: Add stop and distance model for hubs
+
+Starts the hubs milestone with the two building blocks hub clustering will need. A new stop model
+merges rail platforms into stations and records which routes and directions serve each stop, and
+distances are measured in meters on a map projection, not in raw degrees, which would overstate
+east-west gaps by about a third. Walk time uses the existing speed, detour and platform-penalty
+settings. The hub radius is now a single fixed 200 m for every hub (it was 400 m bus and 800 m
+rail), and `HANDOFF.md` records the new hub rules and moves variable hub size to the optimizer
+milestone.
+
 ## 2026-12-16: Archive feeds to R2 and generate SOURCES.md ([#6](https://github.com/TylerMcb1/transit-connector/pull/6))
 
 Finishes the static ingest milestone. When the R2 settings are all present, each downloaded feed

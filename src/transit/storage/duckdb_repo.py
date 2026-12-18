@@ -10,7 +10,7 @@ from types import TracebackType
 import duckdb
 
 from transit.storage.duckdb_schema import GTFS_TABLES, Column, GtfsTable, all_ddl, stored_name
-from transit.storage.repo import FeedMeta, RouteTypeSummary, ServiceCoverage
+from transit.storage.repo import FeedMeta, RouteTypeSummary, ServiceCoverage, StopServiceRow
 
 # HH:MM:SS -> seconds after service-day midnight. Hours may exceed 23 (GTFS service day) and may
 # have one digit ("7:05:00"). Blank -> NULL.
@@ -140,6 +140,28 @@ class DuckDBRepo:
             """
         ).fetchall()
         return [FeedMeta(r[0], r[1], r[2], int(r[3]), r[4], r[5]) for r in rows]
+
+    def stop_service(self) -> list[StopServiceRow]:
+        rows = self.con.execute(
+            """
+            WITH served AS (
+              SELECT DISTINCT st.agency_key, st.stop_id, t.route_id, t.direction_id
+              FROM gtfs_stop_times st
+              JOIN gtfs_trips t USING (agency_key, trip_id)
+            )
+            SELECT v.agency_key, v.stop_id, s.stop_name, s.stop_lat, s.stop_lon,
+                   s.parent_station, p.stop_name, p.stop_lat, p.stop_lon,
+                   v.route_id, v.direction_id, r.route_type
+            FROM served v
+            JOIN gtfs_stops s ON s.agency_key = v.agency_key AND s.stop_id = v.stop_id
+            LEFT JOIN gtfs_stops p
+              ON p.agency_key = s.agency_key AND p.stop_id = s.parent_station
+            JOIN gtfs_routes r ON r.agency_key = v.agency_key AND r.route_id = v.route_id
+            WHERE s.stop_lat IS NOT NULL AND s.stop_lon IS NOT NULL
+            ORDER BY v.agency_key, v.stop_id, v.route_id, v.direction_id
+            """
+        ).fetchall()
+        return [StopServiceRow(*row) for row in rows]
 
     def gtfs_row_counts(self, agency_key: str) -> dict[str, int]:
         counts: dict[str, int] = {}

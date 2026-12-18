@@ -1,0 +1,94 @@
+"""Stops as the hub builder sees them: one record per physical stop, with what serves it.
+
+Rail stations have several platform stops in GTFS (one per direction or track). They are merged
+into their parent station, so a station is a single stop that is served by every line using any
+of its platforms. Bus stops stay separate, since each side of the street is its own stop.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from transit.hubs.geo import Projector
+from transit.storage.repo import StopServiceRow, TransitRepo
+
+# GTFS route_type: 1 = subway/metro (CTA 'L'), 2 = rail (Metra). Everything else counts as bus.
+RAIL_ROUTE_TYPES = frozenset({1, 2})
+
+
+class RouteDirection(NamedTuple):
+    """One direction of one route. `direction_id` is None when the feed leaves it blank."""
+
+    agency_key: str
+    route_id: str
+    direction_id: int | None
+
+
+@dataclass(frozen=True)
+class HubStop:
+    key: str  # "<agency_key>:<stop id, or parent station id>"; unique across agencies
+    agency_key: str
+    name: str
+    lat: float
+    lon: float
+    x: float  # metres on the projected CRS
+    y: float
+    services: frozenset[RouteDirection]
+    is_rail: bool
+
+    @property
+    def xy(self) -> tuple[float, float]:
+        return (self.x, self.y)
+
+    @property
+    def routes(self) -> frozenset[tuple[str, str]]:
+        """(agency_key, route_id) of every route serving this stop, ignoring direction."""
+        return frozenset((s.agency_key, s.route_id) for s in self.services)
+
+
+def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[HubStop]:
+    """Group per-platform service rows into physical stops, projected to metres.
+
+    A platform whose `parent_id` is set is merged into that station. The station's position and
+    name come from the parent record when it has coordinates, otherwise from the platforms'
+    average. Output is sorted by key so results are stable.
+    """
+    groups: dict[tuple[str, str], list[StopServiceRow]] = defaultdict(list)
+    for row in rows:
+        groups[(row.agency_key, row.parent_id or row.stop_id)].append(row)
+
+    stops: list[HubStop] = []
+    for (agency_key, stop_id), members in sorted(groups.items()):
+        first = members[0]
+        if first.parent_id and first.parent_lat is not None and first.parent_lon is not None:
+            lat, lon = first.parent_lat, first.parent_lon
+        else:
+            platforms = {m.stop_id: (m.lat, m.lon) for m in members}
+            lat = sum(p[0] for p in platforms.values()) / len(platforms)
+            lon = sum(p[1] for p in platforms.values()) / len(platforms)
+        x, y = projector.project(lon, lat)
+        stops.append(
+            HubStop(
+                key=f"{agency_key}:{stop_id}",
+                agency_key=agency_key,
+                name=(
+                    first.parent_name if first.parent_id and first.parent_name else first.stop_name
+                ),
+                lat=lat,
+                lon=lon,
+                x=x,
+                y=y,
+                services=frozenset(
+                    RouteDirection(agency_key, m.route_id, m.direction_id) for m in members
+                ),
+                is_rail=any(m.route_type in RAIL_ROUTE_TYPES for m in members),
+            )
+        )
+    return stops
+
+
+def load_hub_stops(repo: TransitRepo, projected_crs: str) -> list[HubStop]:
+    """All stops with scheduled service, across every agency loaded in the repo."""
+    return build_hub_stops(repo.stop_service(), Projector(projected_crs))

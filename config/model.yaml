@@ -12,10 +12,8 @@ reference:
     lon: -87.6309
   projected_crs: "EPSG:26916"   # UTM 16N, meters
 
-hubs:                    # §6.1
-  walk_radius_m:
-    bus: 400             # matches NITA/RTA coordination study
-    rail: 800
+hubs:                    # transfer hubs and walk times
+  hub_radius_m: 200      # ASSUMPTION: max distance from a hub's seed stop; same for every hub
   walk_speed_mps: 1.2    # ASSUMPTION
   detour_factor: 1.3     # ASSUMPTION
   platform_penalty_s: 60 # ASSUMPTION: any transfer involving a rail platform
