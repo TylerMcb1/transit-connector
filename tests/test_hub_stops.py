@@ -40,6 +40,7 @@ def row(stop_id: str, route: str, direction: int | None = 0, **kw: Any) -> StopS
         "route_id": route,
         "direction_id": direction,
         "route_type": 3,
+        "departures": 10,
     }
     return StopServiceRow(**{**base, **kw})
 

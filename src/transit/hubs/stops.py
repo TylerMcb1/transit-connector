@@ -37,6 +37,7 @@ class HubStop:
     y: float
     services: frozenset[RouteDirection]
     is_rail: bool
+    departures: int  # scheduled stop events at this stop; "busiest" means most of these
 
     @property
     def xy(self) -> tuple[float, float]:
@@ -84,6 +85,7 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
                     RouteDirection(agency_key, m.route_id, m.direction_id) for m in members
                 ),
                 is_rail=any(m.route_type in RAIL_ROUTE_TYPES for m in members),
+                departures=sum(m.departures for m in members),
             )
         )
     return stops
