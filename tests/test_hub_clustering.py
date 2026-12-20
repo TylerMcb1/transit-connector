@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -11,6 +13,7 @@ from transit.hubs.clustering import (
     HubMember,
     build_station_hubs,
     build_transfer_hubs,
+    counted_pairs,
 )
 from transit.hubs.stops import HubStop, RouteDirection
 from transit.settings import Hubs, load_model_config
@@ -261,6 +264,45 @@ def test_transfer_and_in_station_hub_ids_never_collide() -> None:
     assert {h.hub_id for h in transfer}.isdisjoint(h.hub_id for h in station)
 
 
+def pair_keys(hub: Hub) -> set[tuple[str, str, str, str]]:
+    return {(a.stop.key, x.route_id, b.stop.key, y.route_id) for a, x, b, y in counted_pairs(hub)}
+
+
+def test_same_station_pairs_are_counted_by_the_in_station_hub_only() -> None:
+    clark_lake = stop("cl", 0, rail=True, routes=(("Blue", 0), ("Brn", 0)))
+    bus = stop("bus", 50, routes=(("22", 0),))
+    transfer = build_transfer_hubs([clark_lake, bus], HUBS)
+    (station,) = build_station_hubs([clark_lake, bus])
+    assert len(transfer) == 1 and keys(transfer[0]) == ["cta:cl", "cta:bus"]  # whole station
+    assert pair_keys(transfer[0]) == {
+        ("cta:cl", "Blue", "cta:bus", "22"),
+        ("cta:cl", "Brn", "cta:bus", "22"),
+        ("cta:bus", "22", "cta:cl", "Blue"),
+        ("cta:bus", "22", "cta:cl", "Brn"),
+    }
+    assert pair_keys(station) == {
+        ("cta:cl", "Blue", "cta:cl", "Brn"),
+        ("cta:cl", "Brn", "cta:cl", "Blue"),
+    }
+
+
+def test_pairs_at_one_bus_stop_stay_in_the_transfer_hub() -> None:
+    corner = stop("corner", 0, routes=(("22", 0), ("36", 0)))
+    (hub,) = build_transfer_hubs([corner], HUBS)
+    assert pair_keys(hub) == {
+        ("cta:corner", "22", "cta:corner", "36"),
+        ("cta:corner", "36", "cta:corner", "22"),
+    }
+    assert build_station_hubs([corner]) == []
+
+
+def test_counted_pairs_never_pair_a_route_with_itself() -> None:
+    north = stop("n", 40, routes=(("22", 0),))
+    south = stop("s", 60, routes=(("22", 1),))
+    (hub,) = build_transfer_hubs([stop("rail", 0, rail=True), north, south], HUBS)
+    assert all(x.route_id != y.route_id for _, x, _, y in counted_pairs(hub))
+
+
 points = st.lists(
     st.tuples(
         st.floats(0, 2000),
@@ -303,3 +345,16 @@ def test_rules_hold_on_random_networks(
             assert m.services and m.services <= m.stop.services
             for s in m.services:  # a line (both directions at one stop) is never split
                 assert line_hub.setdefault((m.stop.key, s.route_id), h.hub_id) == h.hub_id
+    # Every transfer between two lines of one station is counted exactly once, across all hubs.
+    counted = Counter(
+        (a.stop.key, x, y)
+        for h in hubs + build_station_hubs(stops)
+        for a, x, b, y in counted_pairs(h)
+        if a.stop.key == b.stop.key and a.stop.is_rail
+    )
+    for st_ in stops:
+        if st_.is_rail:
+            for x in st_.services:
+                for y in st_.services:
+                    if x.route_id != y.route_id:
+                        assert counted[(st_.key, x, y)] == 1

@@ -6,6 +6,10 @@ always available, even when the station's lines are split across transfer hubs. 
 therefore in exactly one transfer hub and, if its station serves two or more lines, in that
 station's in-station hub too.
 
+Counting. A transfer between two lines at the same rail station is counted once, by the
+station's in-station hub; a transfer hub skips it even when it holds both lines there.
+`counted_pairs` applies this.
+
 Transfer hubs. The unit that joins a transfer hub is a line stop: one line (a route, both
 directions) at one stop. A stop's lines usually end up in the same transfer hub, but they can be
 split. At Adams/Wabash, the Green Line can join the Jackson (Blue) hub even though the station's
@@ -229,3 +233,24 @@ def build_transfer_hubs(stops: Iterable[HubStop], hubs: Hubs) -> list[Hub]:
         )
 
     return sorted(result, key=lambda h: h.hub_id)
+
+
+type LinePair = tuple[HubMember, RouteDirection, HubMember, RouteDirection]
+
+
+def counted_pairs(hub: Hub) -> Iterator[LinePair]:
+    """Every (from member, route-direction, to member, route-direction) transfer this hub counts.
+
+    The two route-directions are always on different lines: changing direction on the same route
+    is a reversal, not a transfer. A transfer between two lines at the same rail station belongs to
+    the station's in-station hub, so a transfer hub yields it only when the two lines are at
+    different stops, or at the same bus stop (bus stops have no in-station hub).
+    """
+    for a in hub.members:
+        for b in hub.members:
+            if hub.kind is HubKind.TRANSFER and a.stop.key == b.stop.key and a.stop.is_rail:
+                continue
+            for x in a.services:
+                for y in b.services:
+                    if (x.agency_key, x.route_id) != (y.agency_key, y.route_id):
+                        yield a, x, b, y

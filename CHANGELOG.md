@@ -9,8 +9,9 @@ Builds two kinds of hub. Transfer hubs group nearby stops line by line: each lin
 joins the nearest seed in range (400 m around a rail station, 200 m around a bus stop), rail
 stations seed first, ranked by how many rail lines and then bus lines stop near them, and a hub
 holds only one stop per route and direction, so a station's lines can be split. In-station hubs
-hold every line at a rail station, so a transfer inside a station like Adams/Wabash or Wilson is
-always counted even when its lines sit in different transfer hubs. Bus bays that CTA files under a
+hold every line at a rail station and are the only place a transfer between two of its lines is
+counted, so a transfer inside a station like Adams/Wabash or Wilson is counted exactly once, even
+when its lines sit in different transfer hubs. Bus bays that CTA files under a
 rail station, as at Jefferson Park, now stay separate bus stops, and each rail route and direction
 is labelled inbound or outbound by whether its trains move toward the Loop. On the real feeds
 this builds 11,785 transfer hubs from 24,780 stops, 558 of them shared between agencies, plus 27
