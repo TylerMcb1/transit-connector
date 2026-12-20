@@ -12,7 +12,8 @@ from transit.settings import DEFAULT_MODEL_CONFIG, EnvSettings, load_model_confi
 def test_model_config_loads() -> None:
     config = load_model_config()
     assert config.reference.loop_point.name == "Clark/Lake"
-    assert config.hubs.hub_radius_m == 200
+    assert config.hubs.rail_hub_radius_m == 400
+    assert config.hubs.bus_hub_radius_m == 200
     assert config.impact.car_replacement_share == 1.0
 
 
@@ -32,7 +33,7 @@ def test_flow_boost_preserves_mode_order() -> None:
 
 def test_unknown_key_rejected(tmp_path: Path) -> None:
     raw = yaml.safe_load(DEFAULT_MODEL_CONFIG.read_text(encoding="utf-8"))
-    raw["hubs"]["hub_radius_meters"] = 500  # typo of an existing key
+    raw["hubs"]["rail_hub_radius_meters"] = 500  # typo of an existing key
     bad = tmp_path / "model.yaml"
     bad.write_text(yaml.safe_dump(raw), encoding="utf-8")
     with pytest.raises(ValidationError):
