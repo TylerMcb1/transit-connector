@@ -2,10 +2,12 @@
 
 Rules:
 
-1. Seeds. Rail stations seed hubs first, busiest first. A rail station within the hub radius of
-   a busier rail seed joins that hub instead of seeding its own (so, e.g., a CTA station and the
-   Metra station next to it form one hub). Stops that no seed takes then seed further hubs,
-   again busiest first, until every stop is in a hub.
+1. Seeds. Rail stations seed hubs first. They are ranked by how many other rail stations are
+   within the hub radius, then by how many bus stops are, then by how busy they are. A rail
+   station within the hub radius of a higher-ranked rail seed joins that hub instead of seeding
+   its own: Monroe (Red), with Monroe (Blue) and Adams/Wabash both in range, seeds one hub for
+   all three, and CTA and Metra stations side by side, like Davis and Evanston, form one hub.
+   Stops that no seed takes then seed further hubs, busiest first, until every stop is in a hub.
 2. Assignment. A stop joins the nearest seed within the hub radius. The radius is measured from
    the seed only, never from stops that joined later, so a hub cannot grow by chaining.
 3. One hub per stop.
@@ -13,7 +15,8 @@ Rules:
    a hub, the one closer to the seed wins; the other tries its next-nearest seed. Opposite
    directions of a route may share a hub.
 
-"Busiest" is the number of scheduled stop events (`HubStop.departures`); ties go to the stop key.
+"Busiest" is the number of scheduled stop events (`HubStop.departures`). Neighbor counts are
+taken over all stops, before any hub is formed. Remaining ties go to the stop key.
 """
 
 from __future__ import annotations
@@ -88,17 +91,41 @@ def _busiest_first(stops: Iterable[HubStop]) -> list[HubStop]:
     return sorted(stops, key=lambda s: (-s.departures, s.key))
 
 
+def _rail_seed_rank(stops: list[HubStop], radius: float) -> dict[str, tuple[int, int]]:
+    """For each rail station: (other rail stations, bus stops) within the radius."""
+    grid = _Grid(radius)
+    for s in stops:
+        grid.add(s)
+    rank: dict[str, tuple[int, int]] = {}
+    for s in stops:
+        if s.is_rail:
+            near = [t for t in grid.near(s.xy) if t is not s and distance_m(s.xy, t.xy) <= radius]
+            rail = sum(1 for t in near if t.is_rail)
+            rank[s.key] = (rail, len(near) - rail)
+    return rank
+
+
+def _rail_seed_order(stops: Iterable[HubStop], rank: dict[str, tuple[int, int]]) -> list[HubStop]:
+    """Most rail stations in range first, then most bus stops in range, then busiest."""
+    return sorted(stops, key=lambda s: (-rank[s.key][0], -rank[s.key][1], -s.departures, s.key))
+
+
 def build_hubs(stops: Iterable[HubStop], hubs: Hubs) -> list[Hub]:
     """Partition stops into hubs following the module rules. Output is sorted by hub id."""
     radius = hubs.hub_radius_m
-    unassigned: dict[str, HubStop] = {s.key: s for s in stops}
+    all_stops = list(stops)
+    rank = _rail_seed_rank(all_stops, radius)
+    unassigned: dict[str, HubStop] = {s.key: s for s in all_stops}
     result: list[Hub] = []
 
     while unassigned:
         rail_left = [s for s in unassigned.values() if s.is_rail]
-        candidates = _busiest_first(rail_left or unassigned.values())
+        if rail_left:
+            candidates = _rail_seed_order(rail_left, rank)
+        else:
+            candidates = _busiest_first(unassigned.values())
 
-        # Seeds for this round: busiest first, never within the radius of another seed this round.
+        # Seeds for this round, in rank order, never within the radius of another seed this round.
         seeds = _Grid(radius)
         seed_list: list[HubStop] = []
         for stop in candidates:

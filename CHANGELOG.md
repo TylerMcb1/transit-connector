@@ -7,11 +7,13 @@ saying what the PR changed and why. The date is the day the PR was opened (Ameri
 
 Groups every stop into a transfer hub using the agreed rules: rail stations seed first, each
 stop joins the nearest seed within 200 m of it, every stop is in exactly one hub, and a hub holds
-only one stop per route and direction. A rail station next to a busier one joins its hub, so CTA
-and Metra stations side by side, like Davis and Evanston, form a single hub. Each rail route and
-direction at a station is also labelled inbound or outbound by whether its trains move toward
-the Loop, since GTFS direction codes don't say which way is downtown. On the real feeds this
-builds 11,897 hubs from 24,760 stops, 535 of them shared between agencies.
+only one stop per route and direction. Rail seeds are ranked by how many other rail stations are
+within 200 m, then by how many bus stops are, then by how busy they are, so Monroe (Red), with
+Monroe (Blue) and Adams/Wabash both in range, anchors one hub for all three, and CTA and Metra
+stations side by side, like Davis and Evanston, share a hub too. Each rail route and direction at
+a station is also labelled inbound or outbound by whether its trains move toward the Loop, since
+GTFS direction codes don't say which way is downtown. On the real feeds this builds 11,899 hubs
+from 24,760 stops, 536 of them shared between agencies.
 
 ## 2026-12-17: Add stop and distance model for hubs ([#7](https://github.com/TylerMcb1/transit-connector/pull/7))
 

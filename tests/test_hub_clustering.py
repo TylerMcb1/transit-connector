@@ -92,7 +92,26 @@ def test_rejected_stop_tries_its_next_nearest_seed() -> None:
     assert hub_of(hubs, "cta:l").hub_id == "cta:B"
 
 
-def test_rail_station_near_a_busier_one_joins_it() -> None:
+def test_rail_station_with_most_rail_stations_in_range_seeds() -> None:
+    """Monroe (Red) has Monroe (Blue) and Adams/Wabash in range; each of those has only Red."""
+    adams = stop("adams", 0, rail=True, departures=3769, routes=(("Brn", 1),))
+    red = stop("red", 195, rail=True, departures=2176, routes=(("Red", 0),))
+    blue = stop("blue", 335, rail=True, departures=2006, routes=(("Blue", 0),))
+    hubs = build_hubs([adams, red, blue], HUBS)
+    assert len(hubs) == 1
+    assert keys(hubs[0]) == ["cta:red", "cta:blue", "cta:adams"]
+
+
+def test_rail_tie_goes_to_more_bus_stops_in_range() -> None:
+    """One rail neighbor each; only "q" has bus stops in range, so it seeds though quieter."""
+    q = stop("q", 0, rail=True, departures=10, routes=(("Org", 1),))
+    busy = stop("busy", 150, rail=True, departures=500, routes=(("Red", 0),))
+    buses = [stop("b1", -100, routes=(("35", 0),)), stop("b2", -150, routes=(("50", 0),))]
+    hubs = build_hubs([busy, q, *buses], HUBS)
+    assert hub_of(hubs, "cta:busy").hub_id == "cta:q"
+
+
+def test_rail_tie_on_both_counts_goes_to_the_busier_station() -> None:
     cta = stop("davis", 0, rail=True, departures=500, routes=(("P", 1),))
     metra = stop("EVANSTON", 105, rail=True, departures=60, routes=(("UP-N", 0),), agency="metra")
     hubs = build_hubs([metra, cta], HUBS)
