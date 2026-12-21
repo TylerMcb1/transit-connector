@@ -40,6 +40,7 @@ def row(stop_id: str, route: str, direction: int | None = 0, **kw: Any) -> StopS
         "route_id": route,
         "direction_id": direction,
         "route_type": 3,
+        "departures": 10,
     }
     return StopServiceRow(**{**base, **kw})
 
@@ -73,6 +74,28 @@ def test_platforms_merge_into_one_station_with_the_union_of_service() -> None:
         RouteDirection("cta", "Blue", 0),
     }
     assert s.routes == {("cta", "Green"), ("cta", "Blue")}
+
+
+def test_bus_bay_filed_under_a_station_stays_a_separate_stop() -> None:
+    """CTA files some bus bays (e.g., Jefferson Park Transit Center) under the rail station."""
+    station: dict[str, Any] = {
+        "parent_id": "41280",
+        "parent_name": "Jefferson Park Transit Center",
+        "parent_lat": 41.9703,
+        "parent_lon": -87.7613,
+    }
+    stops = build(
+        [
+            row("30247", "Blue", 0, route_type=1, **station),
+            row("bay1", "81", 0, lat=41.9705, lon=-87.7610, stop_name="JPTC Bay 1", **station),
+        ]
+    )
+    by_key = {s.key: s for s in stops}
+    assert set(by_key) == {"cta:41280", "cta:bay1"}
+    assert by_key["cta:41280"].routes == {("cta", "Blue")}
+    assert by_key["cta:41280"].is_rail
+    bay = by_key["cta:bay1"]
+    assert (bay.name, bay.lat, bay.lon, bay.is_rail) == ("JPTC Bay 1", 41.9705, -87.7610, False)
 
 
 def test_station_without_coordinates_uses_the_platform_average() -> None:

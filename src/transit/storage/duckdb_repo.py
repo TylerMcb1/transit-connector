@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
@@ -10,7 +10,13 @@ from types import TracebackType
 import duckdb
 
 from transit.storage.duckdb_schema import GTFS_TABLES, Column, GtfsTable, all_ddl, stored_name
-from transit.storage.repo import FeedMeta, RouteTypeSummary, ServiceCoverage, StopServiceRow
+from transit.storage.repo import (
+    FeedMeta,
+    RailStepRow,
+    RouteTypeSummary,
+    ServiceCoverage,
+    StopServiceRow,
+)
 
 # HH:MM:SS -> seconds after service-day midnight. Hours may exceed 23 (GTFS service day) and may
 # have one digit ("7:05:00"). Blank -> NULL.
@@ -145,13 +151,15 @@ class DuckDBRepo:
         rows = self.con.execute(
             """
             WITH served AS (
-              SELECT DISTINCT st.agency_key, st.stop_id, t.route_id, t.direction_id
+              SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id,
+                     count(*) AS departures
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              GROUP BY ALL
             )
             SELECT v.agency_key, v.stop_id, s.stop_name, s.stop_lat, s.stop_lon,
                    s.parent_station, p.stop_name, p.stop_lat, p.stop_lon,
-                   v.route_id, v.direction_id, r.route_type
+                   v.route_id, v.direction_id, r.route_type, v.departures
             FROM served v
             JOIN gtfs_stops s ON s.agency_key = v.agency_key AND s.stop_id = v.stop_id
             LEFT JOIN gtfs_stops p
@@ -162,6 +170,34 @@ class DuckDBRepo:
             """
         ).fetchall()
         return [StopServiceRow(*row) for row in rows]
+
+    def rail_steps(self, route_types: Collection[int]) -> list[RailStepRow]:
+        if not route_types:
+            return []
+        rows = self.con.execute(
+            """
+            WITH seq AS (
+              SELECT st.agency_key, t.route_id, t.direction_id,
+                     coalesce(s.parent_station, s.stop_id) AS stop_key,
+                     s.stop_lat AS lat, s.stop_lon AS lon,
+                     lag(s.stop_lat) OVER w AS prev_lat, lag(s.stop_lon) OVER w AS prev_lon,
+                     lead(s.stop_lat) OVER w AS next_lat, lead(s.stop_lon) OVER w AS next_lon
+              FROM gtfs_stop_times st
+              JOIN gtfs_trips t USING (agency_key, trip_id)
+              JOIN gtfs_routes r USING (agency_key, route_id)
+              JOIN gtfs_stops s ON s.agency_key = st.agency_key AND s.stop_id = st.stop_id
+              WHERE list_contains($1, r.route_type)
+              WINDOW w AS (PARTITION BY st.agency_key, st.trip_id ORDER BY st.stop_sequence)
+            )
+            SELECT agency_key, route_id, direction_id, stop_key, lat, lon,
+                   prev_lat, prev_lon, next_lat, next_lon, count(*) AS trips
+            FROM seq
+            GROUP BY ALL
+            ORDER BY ALL
+            """,
+            [sorted(route_types)],
+        ).fetchall()
+        return [RailStepRow(*row) for row in rows]
 
     def gtfs_row_counts(self, agency_key: str) -> dict[str, int]:
         counts: dict[str, int] = {}

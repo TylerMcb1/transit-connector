@@ -3,7 +3,7 @@ DuckDB â†’ Postgres/PostGIS swap in M6 stays inside `transit.storage` (HANDOFF Â
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -56,6 +56,28 @@ class StopServiceRow:
     route_id: str
     direction_id: int | None
     route_type: int
+    departures: int  # scheduled stop events for this stop, route and direction (all services)
+
+
+@dataclass(frozen=True)
+class RailStepRow:
+    """Where trains go next from a stop: one row per distinct (route-direction, stop, neighbors).
+
+    `stop_key` is the parent station when the stop has one. prev_* / next_* are the positions of
+    the trip's previous and next stops (None at the ends of a trip); `trips` counts stop events.
+    """
+
+    agency_key: str
+    route_id: str
+    direction_id: int | None
+    stop_key: str
+    lat: float
+    lon: float
+    prev_lat: float | None
+    prev_lon: float | None
+    next_lat: float | None
+    next_lon: float | None
+    trips: int
 
 
 class TransitRepo(Protocol):
@@ -68,6 +90,10 @@ class TransitRepo(Protocol):
 
     def stop_service(self) -> list[StopServiceRow]:
         """Every (stop, route, direction) with scheduled service, for all loaded agencies."""
+        ...
+
+    def rail_steps(self, route_types: Collection[int]) -> list[RailStepRow]:
+        """Previous/next stop positions along every trip of routes with these GTFS route_types."""
         ...
 
     def list_feeds(self) -> list[FeedMeta]:

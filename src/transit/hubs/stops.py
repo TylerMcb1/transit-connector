@@ -37,6 +37,7 @@ class HubStop:
     y: float
     services: frozenset[RouteDirection]
     is_rail: bool
+    departures: int  # scheduled stop events at this stop; "busiest" means most of these
 
     @property
     def xy(self) -> tuple[float, float]:
@@ -51,18 +52,27 @@ class HubStop:
 def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[HubStop]:
     """Group per-platform service rows into physical stops, projected to metres.
 
-    A platform whose `parent_id` is set is merged into that station. The station's position and
-    name come from the parent record when it has coordinates, otherwise from the platforms'
-    average. Output is sorted by key so results are stable.
+    A rail platform (a stop served by a rail route) whose `parent_id` is set is merged into that
+    station. Bus bays filed under a station stay separate stops, so a station carries only rail
+    service. The station's position and name come from the parent record when it has
+    coordinates, otherwise from the platforms' average. Output is sorted by key so results are
+    stable.
     """
+    rail_platforms = {
+        (row.agency_key, row.stop_id)
+        for row in rows
+        if row.parent_id and row.route_type in RAIL_ROUTE_TYPES
+    }
     groups: dict[tuple[str, str], list[StopServiceRow]] = defaultdict(list)
     for row in rows:
-        groups[(row.agency_key, row.parent_id or row.stop_id)].append(row)
+        station_id = row.parent_id if (row.agency_key, row.stop_id) in rail_platforms else None
+        groups[(row.agency_key, station_id or row.stop_id)].append(row)
 
     stops: list[HubStop] = []
     for (agency_key, stop_id), members in sorted(groups.items()):
         first = members[0]
-        if first.parent_id and first.parent_lat is not None and first.parent_lon is not None:
+        station = (agency_key, first.stop_id) in rail_platforms
+        if station and first.parent_lat is not None and first.parent_lon is not None:
             lat, lon = first.parent_lat, first.parent_lon
         else:
             platforms = {m.stop_id: (m.lat, m.lon) for m in members}
@@ -73,9 +83,7 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
             HubStop(
                 key=f"{agency_key}:{stop_id}",
                 agency_key=agency_key,
-                name=(
-                    first.parent_name if first.parent_id and first.parent_name else first.stop_name
-                ),
+                name=first.parent_name if station and first.parent_name else first.stop_name,
                 lat=lat,
                 lon=lon,
                 x=x,
@@ -84,6 +92,7 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
                     RouteDirection(agency_key, m.route_id, m.direction_id) for m in members
                 ),
                 is_rail=any(m.route_type in RAIL_ROUTE_TYPES for m in members),
+                departures=sum(m.departures for m in members),
             )
         )
     return stops

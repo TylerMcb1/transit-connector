@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pyproj import Geod
 
-from transit.hubs.geo import Projector, distance_m, walk_seconds, within_hub_radius
+from transit.hubs.geo import Projector, distance_m, hub_radius_m, walk_seconds, within_hub_radius
 from transit.settings import Hubs, load_model_config
 
 CLARK_LAKE = (-87.630886, 41.885737)  # (lon, lat)
@@ -90,7 +90,22 @@ def test_walk_time_grows_with_distance_and_rail_adds_the_penalty(a: float, b: fl
 
 
 @pytest.mark.parametrize(
-    ("distance", "inside"), [(0.0, True), (199.99, True), (200.0, True), (200.01, False)]
+    ("rail_seed", "distance", "inside"),
+    [
+        (True, 0.0, True),
+        (True, 400.0, True),
+        (True, 400.01, False),
+        (False, 199.99, True),
+        (False, 200.0, True),
+        (False, 200.01, False),
+    ],
 )
-def test_hub_radius_is_a_hard_200_m_limit(hubs: Hubs, distance: float, inside: bool) -> None:
-    assert within_hub_radius(distance, hubs) is inside
+def test_hub_radius_is_400_m_for_rail_seeds_and_200_m_for_bus_seeds(
+    hubs: Hubs, rail_seed: bool, distance: float, inside: bool
+) -> None:
+    assert within_hub_radius(distance, hubs, rail_seed=rail_seed) is inside
+
+
+def test_hub_radius_m_picks_by_seed_type(hubs: Hubs) -> None:
+    assert hub_radius_m(hubs, rail_seed=True) == hubs.rail_hub_radius_m
+    assert hub_radius_m(hubs, rail_seed=False) == hubs.bus_hub_radius_m

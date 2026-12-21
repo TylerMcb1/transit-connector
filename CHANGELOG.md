@@ -3,6 +3,20 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-18: Build transfer hubs and label rail direction relative to the Loop ([#8](https://github.com/TylerMcb1/transit-connector/pull/8))
+
+Builds two kinds of hub. Transfer hubs group nearby stops line by line: each line at a stop
+joins the nearest seed in range (400 m around a rail station, 200 m around a bus stop), rail
+stations seed first, ranked by how many rail lines and then bus lines stop near them, and a hub
+holds only one stop per route and direction, so a station's lines can be split. In-station hubs
+hold every line at a rail station and are the only place a transfer between two of its lines is
+counted, so a transfer inside a station like Adams/Wabash or Wilson is counted exactly once, even
+when its lines sit in different transfer hubs. Bus bays that CTA files under a
+rail station, as at Jefferson Park, now stay separate bus stops, and each rail route and direction
+is labelled inbound or outbound by whether its trains move toward the Loop. On the real feeds
+this builds 11,785 transfer hubs from 24,780 stops, 558 of them shared between agencies, plus 27
+in-station hubs.
+
 ## 2026-12-17: Add stop and distance model for hubs ([#7](https://github.com/TylerMcb1/transit-connector/pull/7))
 
 Starts the hubs milestone with the two building blocks hub clustering will need. A new stop model

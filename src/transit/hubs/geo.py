@@ -43,6 +43,11 @@ def walk_seconds(distance: float, *, involves_rail: bool, hubs: Hubs) -> float:
     return seconds + (hubs.platform_penalty_s if involves_rail else 0.0)
 
 
-def within_hub_radius(distance: float, hubs: Hubs) -> bool:
+def hub_radius_m(hubs: Hubs, *, rail_seed: bool) -> float:
+    """Radius of a hub: the rail radius if its seed is a rail station, otherwise the bus radius."""
+    return hubs.rail_hub_radius_m if rail_seed else hubs.bus_hub_radius_m
+
+
+def within_hub_radius(distance: float, hubs: Hubs, *, rail_seed: bool) -> bool:
     """True if a stop this far from a hub's seed stop may join that hub."""
-    return distance <= hubs.hub_radius_m
+    return distance <= hub_radius_m(hubs, rail_seed=rail_seed)

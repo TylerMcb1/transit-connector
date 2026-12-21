@@ -64,7 +64,8 @@ class Reference(_Strict):
 
 
 class Hubs(_Strict):
-    hub_radius_m: float = Field(gt=0)
+    rail_hub_radius_m: float = Field(gt=0)
+    bus_hub_radius_m: float = Field(gt=0)
     walk_speed_mps: float = Field(gt=0)
     detour_factor: float = Field(ge=1)
     platform_penalty_s: float = Field(ge=0)
