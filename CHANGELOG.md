@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-20: Build route pairs for every hub
+## 2026-12-20: Build route pairs for every hub ([#9](https://github.com/TylerMcb1/transit-connector/pull/9))
 
 Lists every transfer each hub offers: arriving on one route and direction, walking, and leaving on
 a different line, built from the hubs' counted pairs so a transfer inside one rail station is
