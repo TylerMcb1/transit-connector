@@ -3,6 +3,17 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-20: Build route pairs for every hub
+
+Lists every transfer each hub offers: arriving on one route and direction, walking, and leaving on
+a different line, built from the hubs' counted pairs so a transfer inside one rail station is
+counted once. Each pair records the walk distance and time, whether it stays within one agency
+or crosses between agencies, the mode pair (train to train, bus to train and so on), and which
+way each train runs relative to the Loop. Pairs that cannot happen are dropped, such as boarding
+a train at the station where its trip ends or getting off where it starts; the feeds rarely mark
+this, so it comes from each stop's position in its trip. On the real feeds this gives 80,975
+route pairs at 3,156 hubs, 12,953 of them between agencies.
+
 ## 2026-12-18: Build transfer hubs and label rail direction relative to the Loop ([#8](https://github.com/TylerMcb1/transit-connector/pull/8))
 
 Builds two kinds of hub. Transfer hubs group nearby stops line by line: each line at a stop
