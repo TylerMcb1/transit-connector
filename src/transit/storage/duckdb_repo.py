@@ -150,16 +150,28 @@ class DuckDBRepo:
     def stop_service(self) -> list[StopServiceRow]:
         rows = self.con.execute(
             """
-            WITH served AS (
+            WITH events AS (
               SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id,
-                     count(*) AS departures
+                     st.stop_sequence = min(st.stop_sequence) OVER trip AS is_first,
+                     st.stop_sequence = max(st.stop_sequence) OVER trip AS is_last,
+                     coalesce(st.pickup_type, 0) AS pickup_type,
+                     coalesce(st.drop_off_type, 0) AS drop_off_type
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              WINDOW trip AS (PARTITION BY st.agency_key, st.trip_id)
+            ),
+            served AS (
+              SELECT agency_key, stop_id, route_id, direction_id,
+                     count(*) AS departures,
+                     count(*) FILTER (WHERE NOT is_first AND drop_off_type <> 1) AS alight_events,
+                     count(*) FILTER (WHERE NOT is_last AND pickup_type <> 1) AS board_events
+              FROM events
               GROUP BY ALL
             )
             SELECT v.agency_key, v.stop_id, s.stop_name, s.stop_lat, s.stop_lon,
                    s.parent_station, p.stop_name, p.stop_lat, p.stop_lon,
-                   v.route_id, v.direction_id, r.route_type, v.departures
+                   v.route_id, v.direction_id, r.route_type, v.departures,
+                   v.alight_events, v.board_events
             FROM served v
             JOIN gtfs_stops s ON s.agency_key = v.agency_key AND s.stop_id = v.stop_id
             LEFT JOIN gtfs_stops p

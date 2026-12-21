@@ -57,6 +57,10 @@ class StopServiceRow:
     direction_id: int | None
     route_type: int
     departures: int  # scheduled stop events for this stop, route and direction (all services)
+    alight_events: int  # of those, events where riders can get off: not a trip's first stop,
+    # and drop-off not marked unavailable (drop_off_type 1)
+    board_events: int  # events where riders can get on: not a trip's last stop, and pickup not
+    # marked unavailable (pickup_type 1)
 
 
 @dataclass(frozen=True)

@@ -38,6 +38,10 @@ class HubStop:
     services: frozenset[RouteDirection]
     is_rail: bool
     departures: int  # scheduled stop events at this stop; "busiest" means most of these
+    # Route-directions riders can never get off (only start trips here, or drop-off unavailable)
+    # or never get on (only end trips here, or pickup unavailable) at this stop.
+    no_alighting: frozenset[RouteDirection] = frozenset()
+    no_boarding: frozenset[RouteDirection] = frozenset()
 
     @property
     def xy(self) -> tuple[float, float]:
@@ -47,6 +51,14 @@ class HubStop:
     def routes(self) -> frozenset[tuple[str, str]]:
         """(agency_key, route_id) of every route serving this stop, ignoring direction."""
         return frozenset((s.agency_key, s.route_id) for s in self.services)
+
+    def can_alight(self, service: RouteDirection) -> bool:
+        """True if riders can get off this route-direction here on at least one trip."""
+        return service in self.services and service not in self.no_alighting
+
+    def can_board(self, service: RouteDirection) -> bool:
+        """True if riders can get on this route-direction here on at least one trip."""
+        return service in self.services and service not in self.no_boarding
 
 
 def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[HubStop]:
@@ -79,6 +91,13 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
             lat = sum(p[0] for p in platforms.values()) / len(platforms)
             lon = sum(p[1] for p in platforms.values()) / len(platforms)
         x, y = projector.project(lon, lat)
+        # Platforms of one station add up: a route-direction can alight if any platform allows it.
+        alight: dict[RouteDirection, int] = defaultdict(int)
+        board: dict[RouteDirection, int] = defaultdict(int)
+        for m in members:
+            rd = RouteDirection(agency_key, m.route_id, m.direction_id)
+            alight[rd] += m.alight_events
+            board[rd] += m.board_events
         stops.append(
             HubStop(
                 key=f"{agency_key}:{stop_id}",
@@ -88,11 +107,11 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
                 lon=lon,
                 x=x,
                 y=y,
-                services=frozenset(
-                    RouteDirection(agency_key, m.route_id, m.direction_id) for m in members
-                ),
+                services=frozenset(alight),
                 is_rail=any(m.route_type in RAIL_ROUTE_TYPES for m in members),
                 departures=sum(m.departures for m in members),
+                no_alighting=frozenset(rd for rd, n in alight.items() if n == 0),
+                no_boarding=frozenset(rd for rd, n in board.items() if n == 0),
             )
         )
     return stops
