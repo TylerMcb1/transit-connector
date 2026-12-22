@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,9 @@ from transit.hubs.stops import RouteDirection
 from transit.ingest.gtfs import ingest_feed
 from transit.settings import load_model_config
 from transit.storage.duckdb_repo import DuckDBRepo
-from transit.storage.repo import RailStepRow
+from transit.storage.repo import RailStepRow, ServiceWindow
 
-from .test_gtfs_ingest import FEED_DATE, FIXTURE, make_zip
+from .test_gtfs_ingest import FEED_DATE, FIXTURE, FIXTURE_WEEK, make_zip
 
 CFG = load_model_config()
 LOOP = CFG.reference.loop_point
@@ -95,15 +96,17 @@ def repo(tmp_path: Path) -> Iterator[DuckDBRepo]:
 
 
 def test_rail_steps_from_the_repo(repo: DuckDBRepo) -> None:
-    rows = repo.rail_steps({1, 2})
+    rows = repo.rail_steps({1, 2}, FIXTURE_WEEK)
     assert {r.stop_key for r in rows} == {"40380", "30375"}  # platform 30374 -> its station
     assert {r.route_id for r in rows} == {"Red"}  # bus route 22 is not rail
     assert sum(r.trips for r in rows) == 4
-    assert repo.rail_steps(set()) == []
+    assert repo.rail_steps(set(), FIXTURE_WEEK) == []
+    saturday = ServiceWindow(date(2026, 12, 19), date(2026, 12, 19))  # no Red trips run
+    assert repo.rail_steps({1, 2}, saturday) == []
 
 
 def test_load_loop_directions_on_the_fixture(repo: DuckDBRepo) -> None:
     """Fixture Red Line trips run from Clark/Lake (the reference point) away from it."""
-    result = load_loop_directions(repo, CFG)
+    result = load_loop_directions(repo, CFG, FIXTURE_WEEK)
     red = RouteDirection("cta", "Red", 1)
     assert result == {("cta:40380", red): {OUT}, ("cta:30375", red): {OUT}}

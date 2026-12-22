@@ -12,6 +12,10 @@ reference:
     lon: -87.6309
   projected_crs: "EPSG:26916"   # UTM 16N, meters
 
+service_window:          # which service days the model reads from the GTFS feeds
+  start: null            # ASSUMPTION: null = the first Monday on or after the newest feed date
+  days: 7                # ASSUMPTION: one full week, so weekday, Saturday and Sunday service count
+
 hubs:                    # transfer hubs and walk times
   rail_hub_radius_m: 400 # ASSUMPTION: max distance from a rail station seed to a member stop
   bus_hub_radius_m: 200  # ASSUMPTION: max distance from a bus stop seed to a member stop

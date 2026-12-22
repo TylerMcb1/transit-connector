@@ -15,6 +15,7 @@ from transit.storage.repo import (
     RailStepRow,
     RouteTypeSummary,
     ServiceCoverage,
+    ServiceWindow,
     StopServiceRow,
 )
 
@@ -65,6 +66,39 @@ def _cast(col: Column, present: bool) -> str:
             return f"gtfs_time_s({_ident(col.name)})"
         case _:
             raise ValueError(f"unknown column kind {col.kind!r}")
+
+
+# CTEs listing the trips that run in a service window ($1 = first day, $2 = last day) and on how
+# many of its days: calendar.txt weekdays within start_date..end_date, plus dates added in
+# calendar_dates.txt (exception_type 1), minus dates removed there (exception_type 2).
+_TRIP_DAYS = """
+  window_days AS (
+    SELECT CAST(d AS DATE) AS date
+    FROM unnest(generate_series(CAST($1 AS TIMESTAMP), CAST($2 AS TIMESTAMP), INTERVAL 1 DAY))
+      AS g(d)
+  ),
+  service_days AS (
+    (SELECT c.agency_key, c.service_id, w.date
+       FROM gtfs_calendar c
+       JOIN window_days w
+         ON w.date BETWEEN c.start_date AND c.end_date
+        AND coalesce([c.monday, c.tuesday, c.wednesday, c.thursday, c.friday, c.saturday,
+                      c.sunday][isodow(w.date)], false)
+     UNION
+     SELECT cd.agency_key, cd.service_id, cd.date
+       FROM gtfs_calendar_dates cd JOIN window_days w ON w.date = cd.date
+      WHERE cd.exception_type = 1)
+    EXCEPT
+    SELECT cd.agency_key, cd.service_id, cd.date
+      FROM gtfs_calendar_dates cd JOIN window_days w ON w.date = cd.date
+     WHERE cd.exception_type = 2
+  ),
+  trip_days AS (
+    SELECT t.agency_key, t.trip_id, count(*) AS days
+      FROM gtfs_trips t JOIN service_days s USING (agency_key, service_id)
+     GROUP BY ALL
+  )
+"""
 
 
 class DuckDBRepo:
@@ -147,24 +181,29 @@ class DuckDBRepo:
         ).fetchall()
         return [FeedMeta(r[0], r[1], r[2], int(r[3]), r[4], r[5]) for r in rows]
 
-    def stop_service(self) -> list[StopServiceRow]:
+    def stop_service(self, window: ServiceWindow) -> list[StopServiceRow]:
         rows = self.con.execute(
-            """
-            WITH events AS (
-              SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id,
+            "WITH"
+            + _TRIP_DAYS
+            + """,
+            events AS (
+              SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id, td.days,
                      st.stop_sequence = min(st.stop_sequence) OVER trip AS is_first,
                      st.stop_sequence = max(st.stop_sequence) OVER trip AS is_last,
                      coalesce(st.pickup_type, 0) AS pickup_type,
                      coalesce(st.drop_off_type, 0) AS drop_off_type
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              JOIN trip_days td USING (agency_key, trip_id)
               WINDOW trip AS (PARTITION BY st.agency_key, st.trip_id)
             ),
             served AS (
               SELECT agency_key, stop_id, route_id, direction_id,
-                     count(*) AS departures,
-                     count(*) FILTER (WHERE NOT is_first AND drop_off_type <> 1) AS alight_events,
-                     count(*) FILTER (WHERE NOT is_last AND pickup_type <> 1) AS board_events
+                     sum(days) AS departures,
+                     coalesce(sum(days) FILTER (WHERE NOT is_first AND drop_off_type <> 1), 0)
+                       AS alight_events,
+                     coalesce(sum(days) FILTER (WHERE NOT is_last AND pickup_type <> 1), 0)
+                       AS board_events
               FROM events
               GROUP BY ALL
             )
@@ -179,16 +218,19 @@ class DuckDBRepo:
             JOIN gtfs_routes r ON r.agency_key = v.agency_key AND r.route_id = v.route_id
             WHERE s.stop_lat IS NOT NULL AND s.stop_lon IS NOT NULL
             ORDER BY v.agency_key, v.stop_id, v.route_id, v.direction_id
-            """
+            """,
+            [window.start, window.end],
         ).fetchall()
         return [StopServiceRow(*row) for row in rows]
 
-    def rail_steps(self, route_types: Collection[int]) -> list[RailStepRow]:
+    def rail_steps(self, route_types: Collection[int], window: ServiceWindow) -> list[RailStepRow]:
         if not route_types:
             return []
         rows = self.con.execute(
-            """
-            WITH seq AS (
+            "WITH"
+            + _TRIP_DAYS
+            + """,
+            seq AS (
               SELECT st.agency_key, t.route_id, t.direction_id,
                      coalesce(s.parent_station, s.stop_id) AS stop_key,
                      s.stop_lat AS lat, s.stop_lon AS lon,
@@ -196,9 +238,10 @@ class DuckDBRepo:
                      lead(s.stop_lat) OVER w AS next_lat, lead(s.stop_lon) OVER w AS next_lon
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              JOIN trip_days USING (agency_key, trip_id)
               JOIN gtfs_routes r USING (agency_key, route_id)
               JOIN gtfs_stops s ON s.agency_key = st.agency_key AND s.stop_id = st.stop_id
-              WHERE list_contains($1, r.route_type)
+              WHERE list_contains($3, r.route_type)
               WINDOW w AS (PARTITION BY st.agency_key, st.trip_id ORDER BY st.stop_sequence)
             )
             SELECT agency_key, route_id, direction_id, stop_key, lat, lon,
@@ -207,7 +250,7 @@ class DuckDBRepo:
             GROUP BY ALL
             ORDER BY ALL
             """,
-            [sorted(route_types)],
+            [window.start, window.end, sorted(route_types)],
         ).fetchall()
         return [RailStepRow(*row) for row in rows]
 

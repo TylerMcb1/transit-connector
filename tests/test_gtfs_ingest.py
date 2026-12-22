@@ -21,9 +21,12 @@ from transit.ingest.gtfs import (
 )
 from transit.settings import get_env_settings
 from transit.storage.duckdb_repo import DuckDBRepo
+from transit.storage.repo import ServiceWindow
 
 FIXTURE = Path(__file__).parent / "fixtures" / "gtfs" / "cta_mini"
-FEED_DATE = date(2026, 12, 14)
+FEED_DATE = date(2026, 12, 14)  # a Monday
+# The fixture week: weekday service WK runs Mon-Fri, Saturday service SA on Dec 19.
+FIXTURE_WEEK = ServiceWindow(date(2026, 12, 14), date(2026, 12, 20))
 
 
 def make_zip(
