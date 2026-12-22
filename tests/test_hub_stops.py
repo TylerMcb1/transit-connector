@@ -41,6 +41,8 @@ def row(stop_id: str, route: str, direction: int | None = 0, **kw: Any) -> StopS
         "direction_id": direction,
         "route_type": 3,
         "departures": 10,
+        "alight_events": 10,
+        "board_events": 10,
     }
     return StopServiceRow(**{**base, **kw})
 
@@ -98,6 +100,38 @@ def test_bus_bay_filed_under_a_station_stays_a_separate_stop() -> None:
     assert (bay.name, bay.lat, bay.lon, bay.is_rail) == ("JPTC Bay 1", 41.9705, -87.7610, False)
 
 
+def test_a_route_direction_that_only_starts_or_ends_here_cannot_be_boarded_or_left() -> None:
+    stops = build(
+        [
+            row("term", "50", 0, alight_events=8, board_events=0),  # every 50/0 trip ends here
+            row("term", "50", 1, alight_events=0, board_events=8),  # every 50/1 trip starts here
+            row("term", "35", 1),
+        ]
+    )
+    (s,) = stops
+    n, s0, e = (
+        RouteDirection("cta", "50", 1),
+        RouteDirection("cta", "50", 0),
+        RouteDirection("cta", "35", 1),
+    )
+    assert s.no_boarding == {s0} and s.no_alighting == {n}
+    assert s.can_alight(s0) and not s.can_board(s0)
+    assert s.can_board(n) and not s.can_alight(n)
+    assert s.can_alight(e) and s.can_board(e)
+    assert not s.can_board(RouteDirection("cta", "22", 0))  # not served here at all
+
+
+def test_a_station_can_be_left_if_any_of_its_platforms_allows_it() -> None:
+    station: dict[str, Any] = {"parent_id": "P", "parent_name": "Station", "route_type": 1}
+    (s,) = build(
+        [
+            row("p1", "Red", 0, alight_events=0, board_events=5, **station),
+            row("p2", "Red", 0, alight_events=5, board_events=0, **station),
+        ]
+    )
+    assert s.no_alighting == set() and s.no_boarding == set()
+
+
 def test_station_without_coordinates_uses_the_platform_average() -> None:
     parent: dict[str, Any] = {"parent_id": "P", "parent_name": "Station", "route_type": 2}
     stops = build(
@@ -151,6 +185,14 @@ def test_loads_stops_from_the_repo(repo: DuckDBRepo) -> None:
     assert not stops["cta:1801"].is_rail
     assert stops["cta:40380"].services == {RouteDirection("cta", "Red", 1)}
     assert stops["cta:1801"].services == {RouteDirection("cta", "22", 0)}
+
+
+def test_alight_and_board_events_come_from_position_in_the_trip(repo: DuckDBRepo) -> None:
+    """Fixture Red trips start at Clark/Lake and end at Lake; the one bus trip has a single stop."""
+    rows = {(r.stop_id, r.route_id): r for r in repo.stop_service()}
+    assert (rows["30374", "Red"].alight_events, rows["30374", "Red"].board_events) == (0, 2)
+    assert (rows["30375", "Red"].alight_events, rows["30375", "Red"].board_events) == (2, 0)
+    assert (rows["1801", "22"].alight_events, rows["1801", "22"].board_events) == (0, 0)
 
 
 def test_stops_nobody_serves_are_left_out(repo: DuckDBRepo) -> None:
