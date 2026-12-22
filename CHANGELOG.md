@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-21: Read one service window from each feed
+## 2026-12-21: Read one service window from each feed ([#10](https://github.com/TylerMcb1/transit-connector/pull/10))
 
 The hub model now reads only trips that run in one week of service days, the same for every
 agency, instead of every trip in each downloaded file. CTA's newest feed carries two timetables
