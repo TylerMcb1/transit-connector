@@ -15,6 +15,8 @@ reference:
 service_window:          # which service days the model reads from the GTFS feeds
   start: null            # ASSUMPTION: null = the first Monday on or after the newest feed date
   days: 7                # ASSUMPTION: one full week, so weekday, Saturday and Sunday service count
+  skip_holiday_weeks: true  # ASSUMPTION: with start null, move past weeks where any feed adds
+                         # or removes service on a date (calendar_dates.txt), e.g. Christmas
 
 hubs:                    # transfer hubs and walk times
   rail_hub_radius_m: 400 # ASSUMPTION: max distance from a rail station seed to a member stop

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import TracebackType
 
@@ -277,6 +277,13 @@ class DuckDBRepo:
             [agency_key],
         ).fetchone()
         return ServiceCoverage(start=row[0], end=row[1]) if row else ServiceCoverage(None, None)
+
+    def service_exception_dates(self, agency_key: str) -> list[date]:
+        rows = self.con.execute(
+            "SELECT DISTINCT date FROM gtfs_calendar_dates WHERE agency_key = ? ORDER BY date",
+            [agency_key],
+        ).fetchall()
+        return [r[0] for r in rows]
 
     def route_type_summary(self, agency_key: str) -> list[RouteTypeSummary]:
         rows = self.con.execute(

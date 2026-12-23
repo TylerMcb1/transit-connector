@@ -67,6 +67,7 @@ class Reference(_Strict):
 class ServiceWindowSettings(_Strict):
     start: date | None = None  # None: the first Monday on or after the newest feed date
     days: int = Field(ge=1)
+    skip_holiday_weeks: bool = True  # with start None: move past weeks with calendar exceptions
 
 
 class Hubs(_Strict):

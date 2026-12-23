@@ -9,8 +9,9 @@ The hub model now reads only trips that run in one week of service days, the sam
 agency, instead of every trip in each downloaded file. CTA's newest feed carries two timetables
 at once, the one that ended Dec 19 and the one that started Dec 20, so counting everything mixed
 them: departures for CTA doubled, and route pairs from the old timetable stayed in the results.
-By default the week starts on the first Monday on or after the newest feed date, and it can be
-set in the model config; if a feed does not cover the whole week, the build stops with an error.
+By default the week starts on the first Monday on or after the newest feed date and skips
+holiday weeks, where any feed adds or removes service on some date, such as Christmas. The start
+can be set in the model config, and if a feed does not cover the whole week, the build stops.
 
 ## 2026-12-20: Build route pairs for every hub ([#9](https://github.com/TylerMcb1/transit-connector/pull/9))
 
