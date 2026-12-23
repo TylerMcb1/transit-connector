@@ -278,6 +278,23 @@ class DuckDBRepo:
         ).fetchone()
         return ServiceCoverage(start=row[0], end=row[1]) if row else ServiceCoverage(None, None)
 
+    def days_with_service(self, window: ServiceWindow) -> dict[str, list[date]]:
+        rows = self.con.execute(
+            "WITH"
+            + _TRIP_DAYS
+            + """
+            SELECT DISTINCT s.agency_key, s.date
+            FROM service_days s
+            JOIN gtfs_trips t USING (agency_key, service_id)
+            ORDER BY s.agency_key, s.date
+            """,
+            [window.start, window.end],
+        ).fetchall()
+        days: dict[str, list[date]] = {}
+        for agency_key, day in rows:
+            days.setdefault(agency_key, []).append(day)
+        return days
+
     def service_exception_dates(self, agency_key: str) -> list[date]:
         rows = self.con.execute(
             "SELECT DISTINCT date FROM gtfs_calendar_dates WHERE agency_key = ? ORDER BY date",

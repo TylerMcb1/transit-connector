@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -12,9 +13,10 @@ from transit.ingest.gtfs import ingest_feed
 from transit.service_window import first_monday_on_or_after, resolve_service_window
 from transit.settings import ServiceWindowSettings, load_model_config
 from transit.storage.duckdb_repo import DuckDBRepo
-from transit.storage.repo import ServiceWindow
+from transit.storage.repo import FeedMeta, ServiceCoverage, ServiceWindow, TransitRepo
 
 from .test_gtfs_ingest import FEED_DATE, FIXTURE, FIXTURE_WEEK, make_zip
+from .test_gtfs_metra_format import FIXTURE as METRA_FIXTURE
 
 WEEK = ServiceWindowSettings(days=7)
 
@@ -103,12 +105,60 @@ def test_a_configured_start_is_used_even_in_a_holiday_week(repo: DuckDBRepo) -> 
     assert resolve_service_window(repo, thanksgiving).start == date(2026, 11, 23)
 
 
-def test_skipping_past_the_end_of_service_is_an_error(tmp_path: Path) -> None:
-    """Downloaded Mon Dec 28, with a Mon-Sat window: Dec 28 to Jan 2 has the added Jan 2
-    service, and the next one is past the end of the feed, so no typical week is left."""
-    mon_to_sat = ServiceWindowSettings(days=6)
+def test_a_gap_at_the_end_of_regular_service_is_an_error(tmp_path: Path) -> None:
+    """Downloaded Mon Dec 28: weekday service ends Thu Dec 31 and only Sat Jan 2 is added, so
+    Fri Jan 1 has no trips even though the feed's last service date is Jan 2."""
     with (
         fixture_repo(tmp_path, date(2026, 12, 28)) as r,
-        pytest.raises(ValueError, match=r"after skipping holiday weeks \(2026-12-28 to 2027-01-02"),
+        pytest.raises(ValueError, match=r"cta feed .* no trips on 2027-01-01"),
     ):
-        resolve_service_window(r, mon_to_sat)
+        resolve_service_window(r, ServiceWindowSettings(days=6))
+
+
+class DailyFeed:
+    """A stand-in repo: one agency running every day from Dec 1, 2026 to Dec 31, 2026, with a
+    holiday change on Dec 24."""
+
+    def list_feeds(self) -> list[FeedMeta]:
+        return [FeedMeta("x", date(2026, 12, 21), "sha", 1)]
+
+    def service_coverage(self, agency_key: str) -> ServiceCoverage:
+        return ServiceCoverage(date(2026, 12, 1), date(2026, 12, 31))
+
+    def service_exception_dates(self, agency_key: str) -> list[date]:
+        return [date(2026, 12, 24)]
+
+    def days_with_service(self, window: ServiceWindow) -> dict[str, list[date]]:
+        days = [window.start + timedelta(days=i) for i in range(window.days)]
+        return {"x": [d for d in days if date(2026, 12, 1) <= d <= date(2026, 12, 31)]}
+
+
+def test_skipping_past_the_end_of_service_is_an_error() -> None:
+    """Dec 21-27 has the holiday and is skipped; Dec 28 - Jan 3 runs past the end of service."""
+    with pytest.raises(
+        ValueError,
+        match=r"no trips on 2027-01-01.*after skipping holiday weeks \(2026-12-21 to 2026-12-27: "
+        r"2026-12-24\)",
+    ):
+        resolve_service_window(cast(TransitRepo, DailyFeed()), WEEK)
+
+
+def test_days_with_service_from_the_repo(repo: DuckDBRepo) -> None:
+    """Weekday trips Mon-Fri, the Saturday trip on Sat; nothing runs on Sunday."""
+    days = repo.days_with_service(FIXTURE_WEEK)
+    assert days == {"cta": [date(2026, 12, d) for d in range(14, 20)]}
+
+
+def test_a_gap_between_regular_service_and_a_later_added_date_is_an_error(tmp_path: Path) -> None:
+    """The Metra fixture's weekday service ends Dec 20, 2026 and one date is added on Jan 2, 2027,
+    so its first and last service dates span Dec 21-27 even though no trip runs that week."""
+    with DuckDBRepo(":memory:") as r:
+        ingest_feed(r, "metra", make_zip(tmp_path / "m.zip", METRA_FIXTURE), date(2026, 12, 16))
+        with pytest.raises(ValueError, match=r"metra feed .* no trips on 2026-12-21, 2026-12-22"):
+            resolve_service_window(r, WEEK)
+
+
+def test_a_day_the_agency_never_serves_is_not_required(repo: DuckDBRepo) -> None:
+    """The fixture runs nothing on Sundays, so a Monday-Sunday window is still covered."""
+    assert date(2026, 12, 20) not in repo.days_with_service(FIXTURE_WEEK)["cta"]
+    assert resolve_service_window(repo, WEEK) == FIXTURE_WEEK

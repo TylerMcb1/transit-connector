@@ -131,6 +131,10 @@ class TransitRepo(Protocol):
 
     def service_coverage(self, agency_key: str) -> ServiceCoverage: ...
 
+    def days_with_service(self, window: ServiceWindow) -> dict[str, list[date]]:
+        """For each agency, the days of the window on which at least one of its trips runs."""
+        ...
+
     def service_exception_dates(self, agency_key: str) -> list[date]:
         """Dates on which calendar_dates.txt adds or removes any service, in order."""
         ...
