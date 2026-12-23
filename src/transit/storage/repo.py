@@ -31,6 +31,26 @@ class ServiceCoverage:
 
 
 @dataclass(frozen=True)
+class ServiceWindow:
+    """The service days the model reads from the feeds: `start` through `end`, both included.
+
+    A feed can hold more than one schedule (CTA publishes the next one before it starts), so every
+    read that counts trips counts only trips that run on at least one of these days.
+    """
+
+    start: date
+    end: date
+
+    def __post_init__(self) -> None:
+        if self.end < self.start:
+            raise ValueError(f"service window ends ({self.end}) before it starts ({self.start})")
+
+    @property
+    def days(self) -> int:
+        return (self.end - self.start).days + 1
+
+
+@dataclass(frozen=True)
 class RouteTypeSummary:
     route_type: int
     routes: int
@@ -56,7 +76,8 @@ class StopServiceRow:
     route_id: str
     direction_id: int | None
     route_type: int
-    departures: int  # scheduled stop events for this stop, route and direction (all services)
+    departures: int  # scheduled stop events for this stop, route and direction, summed over the
+    # days of the service window (a weekday-only trip counts 5 times in a 7-day window)
     alight_events: int  # of those, events where riders can get off: not a trip's first stop,
     # and drop-off not marked unavailable (drop_off_type 1)
     board_events: int  # events where riders can get on: not a trip's last stop, and pickup not
@@ -68,7 +89,8 @@ class RailStepRow:
     """Where trains go next from a stop: one row per distinct (route-direction, stop, neighbors).
 
     `stop_key` is the parent station when the stop has one. prev_* / next_* are the positions of
-    the trip's previous and next stops (None at the ends of a trip); `trips` counts stop events.
+    the trip's previous and next stops (None at the ends of a trip); `trips` counts stop events of
+    trips that run in the service window.
     """
 
     agency_key: str
@@ -92,12 +114,13 @@ class TransitRepo(Protocol):
         """
         ...
 
-    def stop_service(self) -> list[StopServiceRow]:
-        """Every (stop, route, direction) with scheduled service, for all loaded agencies."""
+    def stop_service(self, window: ServiceWindow) -> list[StopServiceRow]:
+        """Every (stop, route, direction) with service in the window, for all loaded agencies."""
         ...
 
-    def rail_steps(self, route_types: Collection[int]) -> list[RailStepRow]:
-        """Previous/next stop positions along every trip of routes with these GTFS route_types."""
+    def rail_steps(self, route_types: Collection[int], window: ServiceWindow) -> list[RailStepRow]:
+        """Previous/next stop positions along every trip, running in the window, of routes with
+        these GTFS route_types."""
         ...
 
     def list_feeds(self) -> list[FeedMeta]:
@@ -107,6 +130,14 @@ class TransitRepo(Protocol):
     def gtfs_row_counts(self, agency_key: str) -> dict[str, int]: ...
 
     def service_coverage(self, agency_key: str) -> ServiceCoverage: ...
+
+    def days_with_service(self, window: ServiceWindow) -> dict[str, list[date]]:
+        """For each agency, the days of the window on which at least one of its trips runs."""
+        ...
+
+    def service_exception_dates(self, agency_key: str) -> list[date]:
+        """Dates on which calendar_dates.txt adds or removes any service, in order."""
+        ...
 
     def route_type_summary(self, agency_key: str) -> list[RouteTypeSummary]: ...
 

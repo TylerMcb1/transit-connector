@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from transit.hubs.geo import Projector
-from transit.storage.repo import StopServiceRow, TransitRepo
+from transit.storage.repo import ServiceWindow, StopServiceRow, TransitRepo
 
 # GTFS route_type: 1 = subway/metro (CTA 'L'), 2 = rail (Metra). Everything else counts as bus.
 RAIL_ROUTE_TYPES = frozenset({1, 2})
@@ -117,6 +117,6 @@ def build_hub_stops(rows: list[StopServiceRow], projector: Projector) -> list[Hu
     return stops
 
 
-def load_hub_stops(repo: TransitRepo, projected_crs: str) -> list[HubStop]:
-    """All stops with scheduled service, across every agency loaded in the repo."""
-    return build_hub_stops(repo.stop_service(), Projector(projected_crs))
+def load_hub_stops(repo: TransitRepo, projected_crs: str, window: ServiceWindow) -> list[HubStop]:
+    """All stops with service in the window, across every agency loaded in the repo."""
+    return build_hub_stops(repo.stop_service(window), Projector(projected_crs))

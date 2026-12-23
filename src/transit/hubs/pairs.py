@@ -35,6 +35,7 @@ from transit.hubs.clustering import (
 from transit.hubs.direction import LoopDirection, load_loop_directions
 from transit.hubs.geo import distance_m, walk_seconds
 from transit.hubs.stops import RouteDirection, load_hub_stops
+from transit.service_window import resolve_service_window
 from transit.settings import Hubs, ModelConfig
 from transit.storage.repo import TransitRepo
 
@@ -117,7 +118,9 @@ def build_route_pairs(
 
 
 def load_route_pairs(repo: TransitRepo, config: ModelConfig) -> list[RoutePair]:
-    """Build stops, both kinds of hub and Loop directions from the repo, then the route pairs."""
-    stops = load_hub_stops(repo, config.reference.projected_crs)
+    """Build stops, both kinds of hub and Loop directions from the repo's trips in the service
+    window, then the route pairs."""
+    window = resolve_service_window(repo, config.service_window)
+    stops = load_hub_stops(repo, config.reference.projected_crs, window)
     hubs = build_transfer_hubs(stops, config.hubs) + build_station_hubs(stops)
-    return build_route_pairs(hubs, config.hubs, load_loop_directions(repo, config))
+    return build_route_pairs(hubs, config.hubs, load_loop_directions(repo, config, window))

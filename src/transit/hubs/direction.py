@@ -19,7 +19,7 @@ from enum import StrEnum
 from transit.hubs.geo import Projector, distance_m
 from transit.hubs.stops import RAIL_ROUTE_TYPES, RouteDirection
 from transit.settings import ModelConfig
-from transit.storage.repo import RailStepRow, TransitRepo
+from transit.storage.repo import RailStepRow, ServiceWindow, TransitRepo
 
 MIN_STEP_M = 1.0  # smaller moves toward or away from the Loop count as neither
 
@@ -62,12 +62,12 @@ def classify_loop_direction(
 
 
 def load_loop_directions(
-    repo: TransitRepo, config: ModelConfig
+    repo: TransitRepo, config: ModelConfig, window: ServiceWindow
 ) -> dict[tuple[str, RouteDirection], frozenset[LoopDirection]]:
-    """Inbound/outbound for every rail route-direction at every station in the repo."""
+    """Inbound/outbound for each rail route-direction at each station, from trips in the window."""
     ref = config.reference
     return classify_loop_direction(
-        repo.rail_steps(RAIL_ROUTE_TYPES),
+        repo.rail_steps(RAIL_ROUTE_TYPES, window),
         Projector(ref.projected_crs),
         ref.loop_point.lon,
         ref.loop_point.lat,

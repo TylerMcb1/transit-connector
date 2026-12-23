@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,9 @@ from transit.hubs.stops import (
 from transit.ingest.gtfs import ingest_feed
 from transit.settings import load_model_config
 from transit.storage.duckdb_repo import DuckDBRepo
-from transit.storage.repo import StopServiceRow
+from transit.storage.repo import ServiceWindow, StopServiceRow
 
-from .test_gtfs_ingest import FEED_DATE, FIXTURE, make_zip
+from .test_gtfs_ingest import FEED_DATE, FIXTURE, FIXTURE_WEEK, make_zip
 
 CRS = load_model_config().reference.projected_crs
 
@@ -177,7 +178,7 @@ def repo(tmp_path: Path) -> Iterator[DuckDBRepo]:
 
 
 def test_loads_stops_from_the_repo(repo: DuckDBRepo) -> None:
-    stops = {s.key: s for s in load_hub_stops(repo, CRS)}
+    stops = {s.key: s for s in load_hub_stops(repo, CRS, FIXTURE_WEEK)}
     # Clark/Lake platform 30374 is merged into its station; the station itself has no trips.
     assert set(stops) == {"cta:40380", "cta:30375", "cta:1801"}
     assert stops["cta:40380"].name == "Clark/Lake"
@@ -188,13 +189,32 @@ def test_loads_stops_from_the_repo(repo: DuckDBRepo) -> None:
 
 
 def test_alight_and_board_events_come_from_position_in_the_trip(repo: DuckDBRepo) -> None:
-    """Fixture Red trips start at Clark/Lake and end at Lake; the one bus trip has a single stop."""
-    rows = {(r.stop_id, r.route_id): r for r in repo.stop_service()}
-    assert (rows["30374", "Red"].alight_events, rows["30374", "Red"].board_events) == (0, 2)
-    assert (rows["30375", "Red"].alight_events, rows["30375", "Red"].board_events) == (2, 0)
+    """Fixture Red trips start at Clark/Lake and end at Lake; the one bus trip has a single stop.
+    Both Red trips run on the week's 5 weekdays, so each counts 5 times."""
+    rows = {(r.stop_id, r.route_id): r for r in repo.stop_service(FIXTURE_WEEK)}
+    assert (rows["30374", "Red"].alight_events, rows["30374", "Red"].board_events) == (0, 10)
+    assert (rows["30375", "Red"].alight_events, rows["30375", "Red"].board_events) == (10, 0)
     assert (rows["1801", "22"].alight_events, rows["1801", "22"].board_events) == (0, 0)
 
 
 def test_stops_nobody_serves_are_left_out(repo: DuckDBRepo) -> None:
-    keys = {r.stop_id for r in repo.stop_service()}
+    keys = {r.stop_id for r in repo.stop_service(FIXTURE_WEEK)}
     assert keys == {"30374", "30375", "1801"}  # not the type-1 station row on its own
+
+
+def test_stop_service_counts_only_trips_running_in_the_window(repo: DuckDBRepo) -> None:
+    """Fixture calendar: WK (Red) runs Mon-Fri to Dec 31 except Thanksgiving (removed); SA (bus 22)
+    runs Saturdays to Dec 26, plus an added Saturday, Jan 2 2027."""
+
+    def served(start: date, end: date) -> dict[tuple[str, str], int]:
+        rows = repo.stop_service(ServiceWindow(start, end))
+        return {(r.stop_id, r.route_id): r.departures for r in rows}
+
+    assert served(date(2026, 12, 19), date(2026, 12, 19)) == {("1801", "22"): 1}  # Saturday
+    assert served(date(2026, 12, 14), date(2026, 12, 18)) == {
+        ("30374", "Red"): 10,  # 2 trips x 5 weekdays
+        ("30375", "Red"): 10,
+    }
+    assert served(date(2026, 11, 26), date(2026, 11, 26)) == {}  # Thanksgiving, removed
+    assert served(date(2027, 1, 2), date(2027, 1, 2)) == {("1801", "22"): 1}  # added date
+    assert served(date(2027, 1, 4), date(2027, 1, 8)) == {}  # after the calendar ends

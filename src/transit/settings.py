@@ -6,6 +6,7 @@ Model assumptions come from `config/model.yaml` and are validated here so a bad 
 
 from __future__ import annotations
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -61,6 +62,12 @@ class LoopPoint(_Strict):
 class Reference(_Strict):
     loop_point: LoopPoint
     projected_crs: str
+
+
+class ServiceWindowSettings(_Strict):
+    start: date | None = None  # None: the first Monday on or after the newest feed date
+    days: int = Field(ge=1)
+    skip_holiday_weeks: bool = True  # with start None: move past weeks with calendar exceptions
 
 
 class Hubs(_Strict):
@@ -202,6 +209,7 @@ class Optimizer(_Strict):
 
 class ModelConfig(_Strict):
     reference: Reference
+    service_window: ServiceWindowSettings
     hubs: Hubs
     events: Events
     transfer_score: TransferScore

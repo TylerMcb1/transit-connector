@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import TracebackType
 
@@ -15,6 +15,7 @@ from transit.storage.repo import (
     RailStepRow,
     RouteTypeSummary,
     ServiceCoverage,
+    ServiceWindow,
     StopServiceRow,
 )
 
@@ -65,6 +66,45 @@ def _cast(col: Column, present: bool) -> str:
             return f"gtfs_time_s({_ident(col.name)})"
         case _:
             raise ValueError(f"unknown column kind {col.kind!r}")
+
+
+# SQL fragments shared by the queries below. They work out, for each trip, how many days of the
+# service window ($first_day to $last_day, inclusive) it runs on.
+#   window_days:  every date in the window.
+#   service_days: (agency, service_id, date) for each window date a service runs. A service runs
+#                 on a date if calendar.txt marks that weekday inside its start/end range, or
+#                 calendar_dates.txt adds that date (exception_type 1), unless calendar_dates.txt
+#                 removes it (exception_type 2).
+#   trip_days:    each trip and the number of window days its service runs.
+_TRIP_DAYS = """
+  window_days AS (
+    SELECT CAST(d AS DATE) AS date
+    FROM unnest(generate_series(
+      CAST($first_day AS TIMESTAMP), CAST($last_day AS TIMESTAMP), INTERVAL 1 DAY
+    )) AS g(d)
+  ),
+  service_days AS (
+    (SELECT c.agency_key, c.service_id, w.date
+       FROM gtfs_calendar c
+       JOIN window_days w
+         ON w.date BETWEEN c.start_date AND c.end_date
+        AND coalesce([c.monday, c.tuesday, c.wednesday, c.thursday, c.friday, c.saturday,
+                      c.sunday][isodow(w.date)], false)
+     UNION
+     SELECT cd.agency_key, cd.service_id, cd.date
+       FROM gtfs_calendar_dates cd JOIN window_days w ON w.date = cd.date
+      WHERE cd.exception_type = 1)
+    EXCEPT
+    SELECT cd.agency_key, cd.service_id, cd.date
+      FROM gtfs_calendar_dates cd JOIN window_days w ON w.date = cd.date
+     WHERE cd.exception_type = 2
+  ),
+  trip_days AS (
+    SELECT t.agency_key, t.trip_id, count(*) AS days
+      FROM gtfs_trips t JOIN service_days s USING (agency_key, service_id)
+     GROUP BY ALL
+  )
+"""
 
 
 class DuckDBRepo:
@@ -147,24 +187,29 @@ class DuckDBRepo:
         ).fetchall()
         return [FeedMeta(r[0], r[1], r[2], int(r[3]), r[4], r[5]) for r in rows]
 
-    def stop_service(self) -> list[StopServiceRow]:
+    def stop_service(self, window: ServiceWindow) -> list[StopServiceRow]:
         rows = self.con.execute(
-            """
-            WITH events AS (
-              SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id,
+            "WITH"
+            + _TRIP_DAYS
+            + """,
+            events AS (
+              SELECT st.agency_key, st.stop_id, t.route_id, t.direction_id, td.days,
                      st.stop_sequence = min(st.stop_sequence) OVER trip AS is_first,
                      st.stop_sequence = max(st.stop_sequence) OVER trip AS is_last,
                      coalesce(st.pickup_type, 0) AS pickup_type,
                      coalesce(st.drop_off_type, 0) AS drop_off_type
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              JOIN trip_days td USING (agency_key, trip_id)
               WINDOW trip AS (PARTITION BY st.agency_key, st.trip_id)
             ),
             served AS (
               SELECT agency_key, stop_id, route_id, direction_id,
-                     count(*) AS departures,
-                     count(*) FILTER (WHERE NOT is_first AND drop_off_type <> 1) AS alight_events,
-                     count(*) FILTER (WHERE NOT is_last AND pickup_type <> 1) AS board_events
+                     sum(days) AS departures,
+                     coalesce(sum(days) FILTER (WHERE NOT is_first AND drop_off_type <> 1), 0)
+                       AS alight_events,
+                     coalesce(sum(days) FILTER (WHERE NOT is_last AND pickup_type <> 1), 0)
+                       AS board_events
               FROM events
               GROUP BY ALL
             )
@@ -179,16 +224,19 @@ class DuckDBRepo:
             JOIN gtfs_routes r ON r.agency_key = v.agency_key AND r.route_id = v.route_id
             WHERE s.stop_lat IS NOT NULL AND s.stop_lon IS NOT NULL
             ORDER BY v.agency_key, v.stop_id, v.route_id, v.direction_id
-            """
+            """,
+            {"first_day": window.start, "last_day": window.end},
         ).fetchall()
         return [StopServiceRow(*row) for row in rows]
 
-    def rail_steps(self, route_types: Collection[int]) -> list[RailStepRow]:
+    def rail_steps(self, route_types: Collection[int], window: ServiceWindow) -> list[RailStepRow]:
         if not route_types:
             return []
         rows = self.con.execute(
-            """
-            WITH seq AS (
+            "WITH"
+            + _TRIP_DAYS
+            + """,
+            seq AS (
               SELECT st.agency_key, t.route_id, t.direction_id,
                      coalesce(s.parent_station, s.stop_id) AS stop_key,
                      s.stop_lat AS lat, s.stop_lon AS lon,
@@ -196,9 +244,10 @@ class DuckDBRepo:
                      lead(s.stop_lat) OVER w AS next_lat, lead(s.stop_lon) OVER w AS next_lon
               FROM gtfs_stop_times st
               JOIN gtfs_trips t USING (agency_key, trip_id)
+              JOIN trip_days USING (agency_key, trip_id)
               JOIN gtfs_routes r USING (agency_key, route_id)
               JOIN gtfs_stops s ON s.agency_key = st.agency_key AND s.stop_id = st.stop_id
-              WHERE list_contains($1, r.route_type)
+              WHERE list_contains($route_types, r.route_type)
               WINDOW w AS (PARTITION BY st.agency_key, st.trip_id ORDER BY st.stop_sequence)
             )
             SELECT agency_key, route_id, direction_id, stop_key, lat, lon,
@@ -207,7 +256,11 @@ class DuckDBRepo:
             GROUP BY ALL
             ORDER BY ALL
             """,
-            [sorted(route_types)],
+            {
+                "first_day": window.start,
+                "last_day": window.end,
+                "route_types": sorted(route_types),
+            },
         ).fetchall()
         return [RailStepRow(*row) for row in rows]
 
@@ -225,15 +278,39 @@ class DuckDBRepo:
             """
             SELECT min(d_start), max(d_end) FROM (
               SELECT start_date AS d_start, end_date AS d_end
-                FROM gtfs_calendar WHERE agency_key = $1
+                FROM gtfs_calendar WHERE agency_key = $agency_key
               UNION ALL
               SELECT date, date FROM gtfs_calendar_dates
-                WHERE agency_key = $1 AND exception_type = 1
+                WHERE agency_key = $agency_key AND exception_type = 1
             )
             """,
-            [agency_key],
+            {"agency_key": agency_key},
         ).fetchone()
         return ServiceCoverage(start=row[0], end=row[1]) if row else ServiceCoverage(None, None)
+
+    def days_with_service(self, window: ServiceWindow) -> dict[str, list[date]]:
+        rows = self.con.execute(
+            "WITH"
+            + _TRIP_DAYS
+            + """
+            SELECT DISTINCT s.agency_key, s.date
+            FROM service_days s
+            JOIN gtfs_trips t USING (agency_key, service_id)
+            ORDER BY s.agency_key, s.date
+            """,
+            {"first_day": window.start, "last_day": window.end},
+        ).fetchall()
+        days: dict[str, list[date]] = {}
+        for agency_key, day in rows:
+            days.setdefault(agency_key, []).append(day)
+        return days
+
+    def service_exception_dates(self, agency_key: str) -> list[date]:
+        rows = self.con.execute(
+            "SELECT DISTINCT date FROM gtfs_calendar_dates WHERE agency_key = ? ORDER BY date",
+            [agency_key],
+        ).fetchall()
+        return [r[0] for r in rows]
 
     def route_type_summary(self, agency_key: str) -> list[RouteTypeSummary]:
         rows = self.con.execute(
