@@ -68,14 +68,20 @@ def _cast(col: Column, present: bool) -> str:
             raise ValueError(f"unknown column kind {col.kind!r}")
 
 
-# CTEs listing the trips that run in a service window ($1 = first day, $2 = last day) and on how
-# many of its days: calendar.txt weekdays within start_date..end_date, plus dates added in
-# calendar_dates.txt (exception_type 1), minus dates removed there (exception_type 2).
+# SQL fragments shared by the queries below. They work out, for each trip, how many days of the
+# service window ($first_day to $last_day, inclusive) it runs on.
+#   window_days:  every date in the window.
+#   service_days: (agency, service_id, date) for each window date a service runs. A service runs
+#                 on a date if calendar.txt marks that weekday inside its start/end range, or
+#                 calendar_dates.txt adds that date (exception_type 1), unless calendar_dates.txt
+#                 removes it (exception_type 2).
+#   trip_days:    each trip and the number of window days its service runs.
 _TRIP_DAYS = """
   window_days AS (
     SELECT CAST(d AS DATE) AS date
-    FROM unnest(generate_series(CAST($1 AS TIMESTAMP), CAST($2 AS TIMESTAMP), INTERVAL 1 DAY))
-      AS g(d)
+    FROM unnest(generate_series(
+      CAST($first_day AS TIMESTAMP), CAST($last_day AS TIMESTAMP), INTERVAL 1 DAY
+    )) AS g(d)
   ),
   service_days AS (
     (SELECT c.agency_key, c.service_id, w.date
@@ -219,7 +225,7 @@ class DuckDBRepo:
             WHERE s.stop_lat IS NOT NULL AND s.stop_lon IS NOT NULL
             ORDER BY v.agency_key, v.stop_id, v.route_id, v.direction_id
             """,
-            [window.start, window.end],
+            {"first_day": window.start, "last_day": window.end},
         ).fetchall()
         return [StopServiceRow(*row) for row in rows]
 
@@ -241,7 +247,7 @@ class DuckDBRepo:
               JOIN trip_days USING (agency_key, trip_id)
               JOIN gtfs_routes r USING (agency_key, route_id)
               JOIN gtfs_stops s ON s.agency_key = st.agency_key AND s.stop_id = st.stop_id
-              WHERE list_contains($3, r.route_type)
+              WHERE list_contains($route_types, r.route_type)
               WINDOW w AS (PARTITION BY st.agency_key, st.trip_id ORDER BY st.stop_sequence)
             )
             SELECT agency_key, route_id, direction_id, stop_key, lat, lon,
@@ -250,7 +256,11 @@ class DuckDBRepo:
             GROUP BY ALL
             ORDER BY ALL
             """,
-            [window.start, window.end, sorted(route_types)],
+            {
+                "first_day": window.start,
+                "last_day": window.end,
+                "route_types": sorted(route_types),
+            },
         ).fetchall()
         return [RailStepRow(*row) for row in rows]
 
@@ -268,13 +278,13 @@ class DuckDBRepo:
             """
             SELECT min(d_start), max(d_end) FROM (
               SELECT start_date AS d_start, end_date AS d_end
-                FROM gtfs_calendar WHERE agency_key = $1
+                FROM gtfs_calendar WHERE agency_key = $agency_key
               UNION ALL
               SELECT date, date FROM gtfs_calendar_dates
-                WHERE agency_key = $1 AND exception_type = 1
+                WHERE agency_key = $agency_key AND exception_type = 1
             )
             """,
-            [agency_key],
+            {"agency_key": agency_key},
         ).fetchone()
         return ServiceCoverage(start=row[0], end=row[1]) if row else ServiceCoverage(None, None)
 
@@ -288,7 +298,7 @@ class DuckDBRepo:
             JOIN gtfs_trips t USING (agency_key, service_id)
             ORDER BY s.agency_key, s.date
             """,
-            [window.start, window.end],
+            {"first_day": window.start, "last_day": window.end},
         ).fetchall()
         days: dict[str, list[date]] = {}
         for agency_key, day in rows:
