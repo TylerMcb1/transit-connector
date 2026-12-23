@@ -3,6 +3,19 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-22: Store and export hubs, and spot-check eight known places
+
+Adds a `python -m transit.hubs` command that builds the hubs and route pairs from the local
+database, stores them in DuckDB tables and writes a GeoJSON map file with one point per hub. A
+`spot-check` command checks eight places riders know, including Union Station, Clark/Lake,
+Davis/Evanston, O'Hare and Midway, against a list of what each hub must hold, such as which
+stations share it, its lines and agencies, and its kinds of transfer; all eight pass on the
+current feeds. CI runs the same checks on rows recorded from the real feeds within 1,600 m of
+each place, since CI never downloads feeds. The checks also record three known gaps for review:
+Union Station's bus bays fall in a neighboring hub, the O'Hare Blue Line terminal has no
+transfers because the airport people mover is in no feed, and Metra's Rosemont station is too
+far from CTA Rosemont to share a hub.
+
 ## 2026-12-21: Read one service window from each feed ([#10](https://github.com/TylerMcb1/transit-connector/pull/10))
 
 The hub model now reads only trips that run in one week of service days, the same for every

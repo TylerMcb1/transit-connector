@@ -190,6 +190,74 @@ CREATE TABLE IF NOT EXISTS gtfs_feeds (
 """
 
 
+# Built hubs. Each build replaces every row; hub_builds holds the one row describing it.
+HUB_DDL = (
+    """
+CREATE TABLE IF NOT EXISTS hub_builds (
+  window_start DATE NOT NULL,  -- service days the build read, both included
+  window_end DATE NOT NULL,
+  built_at TIMESTAMPTZ NOT NULL
+)
+""",
+    """
+CREATE TABLE IF NOT EXISTS hubs (
+  hub_id VARCHAR PRIMARY KEY,  -- transfer hub: seed stop key; in-station hub: "station:" + key
+  kind VARCHAR NOT NULL,  -- transfer | in_station
+  name VARCHAR NOT NULL,
+  seed_stop VARCHAR NOT NULL,
+  lat DOUBLE NOT NULL,
+  lon DOUBLE NOT NULL,
+  agencies VARCHAR[] NOT NULL,
+  has_rail BOOLEAN NOT NULL,
+  members INTEGER NOT NULL,
+  route_pairs INTEGER NOT NULL
+)
+""",
+    """
+CREATE TABLE IF NOT EXISTS hub_members (
+  hub_id VARCHAR NOT NULL,
+  stop_key VARCHAR NOT NULL,
+  agency_key VARCHAR NOT NULL,
+  stop_name VARCHAR NOT NULL,
+  lat DOUBLE NOT NULL,
+  lon DOUBLE NOT NULL,
+  is_rail BOOLEAN NOT NULL,
+  distance_m DOUBLE NOT NULL,  -- from the hub's seed stop
+  PRIMARY KEY (hub_id, stop_key)
+)
+""",
+    """
+CREATE TABLE IF NOT EXISTS hub_member_services (
+  hub_id VARCHAR NOT NULL,
+  stop_key VARCHAR NOT NULL,
+  agency_key VARCHAR NOT NULL,
+  route_id VARCHAR NOT NULL,
+  direction_id INTEGER  -- NULL when the feed leaves it blank
+)
+""",
+    """
+CREATE TABLE IF NOT EXISTS route_pairs (
+  hub_id VARCHAR NOT NULL,
+  from_stop VARCHAR NOT NULL,
+  from_agency VARCHAR NOT NULL,
+  from_route VARCHAR NOT NULL,
+  from_direction INTEGER,
+  to_stop VARCHAR NOT NULL,
+  to_agency VARCHAR NOT NULL,
+  to_route VARCHAR NOT NULL,
+  to_direction INTEGER,
+  distance_m DOUBLE NOT NULL,
+  walk_s DOUBLE NOT NULL,
+  network VARCHAR NOT NULL,  -- in_network | cross_network
+  mode_pair VARCHAR NOT NULL,
+  from_loop VARCHAR[] NOT NULL,  -- inbound / outbound; empty unless the arriving route is rail
+  to_loop VARCHAR[] NOT NULL
+)
+""",
+)
+HUB_TABLES = ("hub_builds", "hubs", "hub_members", "hub_member_services", "route_pairs")
+
+
 def stored_name(col: Column) -> str:
     """Name of the column in DuckDB (time columns become `<prefix>_s`)."""
     if col.kind == "time":
@@ -204,4 +272,5 @@ def all_ddl() -> list[str]:
         if t.primary_key:
             cols.append(f"PRIMARY KEY (agency_key, {', '.join(t.primary_key)})")
         stmts.append(f"CREATE TABLE IF NOT EXISTS {t.table} (\n  " + ",\n  ".join(cols) + "\n)")
+    stmts.extend(HUB_DDL)
     return stmts

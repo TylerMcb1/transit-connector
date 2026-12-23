@@ -1,0 +1,94 @@
+# Known hubs the model must get right.
+#
+# `uv run python -m transit.hubs spot-check` builds the hubs from the local database and checks
+# each place below; CI runs the same checks on rows recorded around these places
+# (tests/fixtures/hub_spot_check). Loaded and validated by src/transit/hubs/spot_check.py.
+#
+# For each place:
+#   station        the rail station that stands for the place: its transfer hub is checked
+#   with_stations  rail stations that must be in that same transfer hub
+#   apart_from     rail stations that must be in a different transfer hub
+#   lines          lines ("agency:route") the hub must include; other lines may be there too
+#   agencies       agencies the hub must include
+#   mode_pairs     mode pairs that must appear among the hub's route pairs, counting the
+#                  in-station hubs of its rail stations
+#   note           what a reader should know about the result
+
+places:
+  - name: Union Station
+    station: metra:CUS
+    with_stations: [metra:OTC]
+    lines: [metra:BNSF, metra:HC, metra:MD-N, metra:MD-W, metra:NCS, metra:SWS,
+            metra:UP-N, metra:UP-NW, metra:UP-W]
+    agencies: [cta, metra]
+    mode_pairs: [train→train, bus→train, train→bus]
+    note: >-
+      Ogilvie (Chicago OTC) seeds this hub, 395 m from Union Station, because it has more rail
+      lines in range. The hub reaches Clinton (Green/Pink), 791 m from Union Station, while the
+      Union Station Transit Center bus bays (about 150 m from the station) are in the Clinton
+      (Blue) hub. Both are within the rules; whether they match how riders transfer is still
+      open.
+
+  - name: Clark/Lake
+    station: cta:40380
+    lines: [cta:Blue, cta:Brn, cta:G, cta:Org, cta:P, cta:Pink]
+    agencies: [cta]
+    mode_pairs: [train→train, bus→train, train→bus]
+    note: >-
+      All six 'L' lines in one station; train-to-train transfers are counted by its in-station
+      hub.
+
+  - name: Davis/Evanston
+    station: cta:40050
+    with_stations: [metra:EVANSTON]
+    lines: [cta:P, metra:UP-N]
+    agencies: [cta, metra, pace]
+    mode_pairs: [train→train, bus→train, train→bus]
+    note: CTA Davis and Metra Evanston (Davis St.) are 105 m apart and share one hub.
+
+  - name: Rosemont
+    station: cta:40820
+    apart_from: [metra:ROSEMONT]
+    lines: [cta:Blue]
+    agencies: [cta, pace]
+    mode_pairs: [bus→train, train→bus]
+    note: >-
+      The Blue Line and the Pace bus terminal share a hub. Metra's Rosemont station is 1,455 m
+      away, beyond the 400 m rail radius, so it is its own hub.
+
+  - name: Jefferson Park
+    station: cta:41280
+    with_stations: [metra:JEFFERSONP]
+    lines: [cta:Blue, metra:UP-NW]
+    agencies: [cta, metra, pace]
+    mode_pairs: [train→train, bus→train, train→bus]
+    note: Blue Line, Metra UP-NW and the transit center's CTA and Pace buses in one hub.
+
+  - name: Museum Campus/11th Street
+    station: metra:MUSEUM
+    lines: [metra:ME]
+    agencies: [cta, metra]
+    mode_pairs: [bus→train, train→bus]
+    note: >-
+      Metra Electric with the Columbus Drive and Michigan Avenue buses. CTA Roosevelt is 488 m
+      away, beyond the rail radius. The South Shore Line also stops here but is not in the
+      feeds the model reads.
+
+  - name: O'Hare
+    station: metra:OHARE
+    apart_from: [cta:40890]
+    lines: [metra:NCS]
+    agencies: [metra, pace]
+    mode_pairs: [bus→train, train→bus]
+    note: >-
+      Metra's O'Hare Transfer station and the Pace bays at the Multi-Modal Facility form the
+      O'Hare hub. The Blue Line terminal is 2,748 m away under the airport, linked by the airport
+      people mover, which is not in any feed, so the CTA O'Hare station is a hub on its own with
+      no transfers.
+
+  - name: Midway
+    station: cta:40930
+    lines: [cta:Org]
+    agencies: [cta, pace]
+    mode_pairs: [bus→train, train→bus]
+    note: The Orange Line terminal and its CTA and Pace bus bays in one hub.
