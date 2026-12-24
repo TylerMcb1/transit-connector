@@ -281,31 +281,48 @@ Two outputs:
 Steps:
 
 1. **Affected riders per route pair and period**, `T_pair`: transfer volume between r1 and r2 at the hub. Use calibrated proxies (§6.5): `sqrt(boardings_r1 × boardings_r2)` scaled so hub totals match published transfer counts where they exist (e.g., CTA reports 298,400 CTA↔Pace transfers at Rosemont over Sep 2023–Aug 2024). Where no count exists, scale to `transfer_share = 0.40` of hub ridership (about 30% of US transit trips involve one transfer and about 10% involve two or more, per APTA as cited in Transport Reviews). Split across periods using each agency's time-of-day ridership shape (RTAMS for Metra; GTFS trip counts as fallback).
-2. **Expected transfer wait** for the pair and period, baseline `w_b` and optimized `w_o` (minutes, from §6.2–6.3, with the frequent-service half-headway rule). Floor both at 1.0 min.
-3. **Elasticity of demand with respect to waiting time**, `ε`. Constant-elasticity (arc) form, which behaves well for large changes:
+2. **Generalized journey time** for the pair and period, baseline `GJT_b` and optimized `GJT_o`, in weighted minutes. The elasticity applies to the whole trip a transferring rider makes, not to the transfer wait alone: a wait elasticity applied to one wait overstates the effect, because the rider's other waiting and riding time do not change.
 
    ```
-   Δtrips_pair = T_pair × ((w_o / w_b) ^ ε − 1)
+   GJT = wait_weight(r1) × initial_wait + ivt_1 + walk_weight × walk_min
+       + wait_weight(r2) × transfer_wait + ivt_2 + interchange_penalty_min
    ```
 
-   Cap each pair's change at `+30%` of `T_pair` (config) so one tiny baseline wait cannot dominate.
+   - `initial_wait`: the wait to board r1, `min(headway_r1 / 2, initial_wait_cap_min)`; riders time their arrival for infrequent service (`initial_wait_cap_min = 10`, **ASSUMPTION**).
+   - `ivt_1`, `ivt_2`: minutes on board r1 before the hub and r2 after it. Each is the agency's and mode's average trip length (NTD passenger miles ÷ unlinked trips), limited to how far the route actually runs before the hub (r1) or after it (r2), divided by the route's scheduled average speed in that period (GTFS).
+   - `walk_min`: the pair's walk time (§6.1) in minutes.
+   - `transfer_wait`: the expected transfer wait from §6.2–6.3, with the frequent-service half-headway rule: `w_b` on the baseline schedule, `w_o` on the optimized one.
+   - Weights: `wait_weight` 1.6 for a bus and 1.2 for a train (Balcombe et al. 2004); `walk_weight = 1.6` (**ASSUMPTION**, to be sourced); `interchange_penalty_min = 5` (**ASSUMPTION**, to be sourced) for changing vehicles, net of the walk and wait already counted. Balcombe's 21 and 37 minute interchange penalties include walk and wait, so they cannot be used here directly.
+   - Offsets change when the schedule is optimized, but headways and running times do not, so only the transfer wait differs: `GJT_o = GJT_b − wait_weight(r2) × (w_b − w_o)`.
+3. **Elasticity of demand with respect to generalized journey time**, `ε`. Constant-elasticity (arc) form:
+
+   ```
+   Δtrips_pair = T_pair × ((GJT_o / GJT_b) ^ ε − 1)
+   ```
+
+   Cap each pair's change at `+30%` of `T_pair` (config) as a safeguard; with the whole trip in the ratio it should rarely bind. Example: a bus-to-bus transfer with a 10-minute headway on r1 (5-minute initial wait), 15 and 10 minutes on board, a 2-minute walk and a transfer wait cut from 10 to 5 minutes has `GJT_b = 57.2` and `GJT_o = 49.2` (ratio 0.86), so the central case gives +9.6%. Applying the old wait-only formula to the same change (ratio 0.5, ε = −0.64) gave +56%, capped at +30%.
 4. Sum over pairs and periods for hub, agency and network totals.
 5. Always report **low / central / high**, never a single number:
 
-| Case | ε | Source |
+| Case | ε | Source (confirm the figure and page before M9) |
 | --- | --- | --- |
-| Low | −0.40 | Lower end of urban-bus in-vehicle-time elasticities (−0.4 to −0.6) in Balcombe et al. 2004, TRL593; used as a conservative bound because waiting is valued above in-vehicle time |
-| Central | −0.64 | Balcombe et al. 2004 (TRL593 §3.2.3): bus demand elasticity with respect to passenger waiting time averages −0.64, higher off-peak and for non-central trips |
-| High | −0.90 | Upper end of urban/regional rail in-vehicle-time elasticities (−0.4 to −0.9) in Balcombe et al. 2004 |
+| Low | −0.40 | Lower end of urban-bus in-vehicle-time elasticities (−0.4 to −0.6) in Balcombe et al. 2004, TRL593. A journey-time elasticity is at least as large in magnitude as the in-vehicle-time one, so this is a conservative bound |
+| Central | −0.61 | Average generalized-journey-time elasticity from revealed-preference smartcard data on over 25 million journeys in Greater London (*Transportation*, 2021, https://doi.org/10.1007/s11116-021-10186-4; confirm authors) |
+| High | −0.81 | Mean rail generalized-journey-time elasticity across 427 UK public transport journey-time elasticities from 69 studies (Wardman 2012) |
+
+Bus evidence on journey-time elasticities is thin (RAND/SYSTRA review for the UK Department for Transport), and all three values are from UK data; check US evidence (TCRP 95, chapter 9) in the M3 exploration step. Report `GJT_b − GJT_o` per rider as "perceived minutes saved".
 
 Cross-checks to show on the Assumptions page (not used in the formula):
 
 - Headway elasticity averages about 0.5, with larger effects where service is infrequent (Redelmeier & El-Geneidy 2024, *Transportation Research Record*, as summarized by Litman/VTPI). Since expected wait for frequent service is half the headway, this is consistent with the central case.
 - Litman/VTPI recommends ridership-to-service elasticities of 0.5–0.7 short term and 0.7–1.1 long term. Label our results as **short-run** estimates.
-- Balcombe et al. value waiting time at about 1.6× in-vehicle time for bus and 1.2× for rail, and put the average interchange penalty (walk + wait included) at about 21 in-vehicle minutes for bus trips and 37 for rail trips. Use these only to report "perceived minutes saved" per rider, not in Δtrips (that would double-count).
+- Balcombe et al. value waiting time at about 1.6× in-vehicle time for bus and 1.2× for rail (used as the GJT wait weights above), and put the average interchange penalty (walk + wait included) at about 21 in-vehicle minutes for bus trips and 37 for rail trips.
 
 Elasticity sources to cite in `docs/METHODS.md` and on the Assumptions page:
 
+- Wardman, M. (2012). "Review and meta-analysis of U.K. time elasticities of travel demand." *Transportation* 39, 465–490. Updated in Wardman, M. (2022), "Meta-analysis of British time-related demand elasticity evidence: An update," *Transportation Research Part A* 157, 198–214 (https://econpapers.repec.org/RePEc:eee:transa:v:157:y:2022:i:c:p:198-214); check its tables for bus values.
+- Generalized-journey-time elasticity from London smartcard data, *Transportation* (2021), https://doi.org/10.1007/s11116-021-10186-4.
+- RAND Europe / SYSTRA (2019). *Bus fare and journey time elasticities and diversion factors for all modes*, for the UK Department for Transport. https://www.rand.org/pubs/research_reports/RR2367.html
 - Balcombe, R. (ed.) et al. (2004). *The demand for public transport: a practical guide*. TRL Report TRL593. Free PDF: https://discovery-pp.ucl.ac.uk/1349/1/2004_42.pdf
 - Paulley, N. et al. (2006). "The demand for public transport: The effects of fares, quality of service, income and car ownership." *Transport Policy* 13(4), 295–306. https://doi.org/10.1016/j.tranpol.2005.12.004 (open copy: https://eprints.whiterose.ac.uk/2034/)
 - Litman, T. *Transit Price Elasticities and Cross-Elasticities* (VTPI, updated 2020) https://www.vtpi.org/tranelas.pdf and *Understanding Transport Demands and Elasticities* (VTPI, 2026 update) https://www.vtpi.org/elasticities.pdf
