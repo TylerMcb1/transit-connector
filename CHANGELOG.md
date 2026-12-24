@@ -3,6 +3,17 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
+## 2026-12-24: Base the ridership impact on whole-trip journey time ([#12](https://github.com/TylerMcb1/transit-connector/pull/12))
+
+The model specification now estimates new trips from the change in a transferring rider's whole
+generalized journey time, not from the change in the transfer wait alone. Journey time adds the
+weighted wait to board the first route, the time on board both routes, the walk, the weighted
+transfer wait and a fixed penalty for changing vehicles; only the transfer wait changes when
+schedules are re-timed. Applying a waiting-time elasticity to one wait overstated the effect: in
+the worked example, a transfer wait cut from 10 to 5 minutes now gives +9.6% trips in the
+central case instead of +56%. The elasticity range is now −0.40 / −0.61 / −0.81, from
+journey-time studies to be confirmed before the write-up.
+
 ## 2026-12-22: Store and export hubs, and spot-check eight known places ([#11](https://github.com/TylerMcb1/transit-connector/pull/11))
 
 Adds a `python -m transit.hubs` command that builds the hubs and route pairs from the local
