@@ -106,6 +106,79 @@ class RailStepRow:
     trips: int
 
 
+@dataclass(frozen=True)
+class HubRow:
+    """One built hub. `kind` is "transfer" or "in_station"; the position is its seed stop's."""
+
+    hub_id: str
+    kind: str
+    name: str
+    seed_stop: str
+    lat: float
+    lon: float
+    agencies: tuple[str, ...]
+    has_rail: bool
+    members: int
+    route_pairs: int
+
+
+@dataclass(frozen=True)
+class HubMemberRow:
+    """One stop in one hub, with the distance from the hub's seed."""
+
+    hub_id: str
+    stop_key: str
+    agency_key: str
+    stop_name: str
+    lat: float
+    lon: float
+    is_rail: bool
+    distance_m: float
+
+
+@dataclass(frozen=True)
+class HubMemberServiceRow:
+    """One route-direction a member stop brings into a hub."""
+
+    hub_id: str
+    stop_key: str
+    agency_key: str
+    route_id: str
+    direction_id: int | None
+
+
+@dataclass(frozen=True)
+class RoutePairRow:
+    """One transfer a hub offers, from route-direction r1 to route-direction r2."""
+
+    hub_id: str
+    from_stop: str
+    from_agency: str
+    from_route: str
+    from_direction: int | None
+    to_stop: str
+    to_agency: str
+    to_route: str
+    to_direction: int | None
+    distance_m: float
+    walk_s: float
+    network: str  # "in_network" or "cross_network"
+    mode_pair: str  # "train→train", "bus→train", "train→bus" or "bus→bus"
+    from_loop: tuple[str, ...]  # "inbound" / "outbound"; empty unless r1 is rail
+    to_loop: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class HubTables:
+    """Everything one hub build writes: the window it read, and its hubs, members and pairs."""
+
+    window: ServiceWindow
+    hubs: list[HubRow]
+    members: list[HubMemberRow]
+    services: list[HubMemberServiceRow]
+    pairs: list[RoutePairRow]
+
+
 class TransitRepo(Protocol):
     def load_gtfs_feed(self, meta: FeedMeta, files: Mapping[str, Path]) -> None:
         """Atomically replace an agency's GTFS tables with the given files.
@@ -140,5 +213,13 @@ class TransitRepo(Protocol):
         ...
 
     def route_type_summary(self, agency_key: str) -> list[RouteTypeSummary]: ...
+
+    def replace_hubs(self, tables: HubTables) -> None:
+        """Atomically replace the stored hubs, members and route pairs with a new build."""
+        ...
+
+    def hub_table_counts(self) -> dict[str, int]:
+        """Row counts of the stored hub tables, by table name."""
+        ...
 
     def close(self) -> None: ...

@@ -1,0 +1,15 @@
+recorded_on: '2026-12-22'
+service_window:
+  start: '2027-01-04'
+  end: '2027-01-10'
+radius_m: 1600.0
+feeds:
+- agency: cta
+  feed_date: '2026-12-17'
+  sha256: 0e233511248e8624c354abacd42c11d27bee3533dfd50d78f9b977401ef6bd70
+- agency: metra
+  feed_date: '2026-12-17'
+  sha256: 0a5de21294b4a2d786f1106086e5deedd2bf1f485bde197fc6e710c35ec4f8d1
+- agency: pace
+  feed_date: '2026-12-17'
+  sha256: c55f8f1e66e30ceaea491b8fbc59ff56112513e546787b3e0b778e4077a61f7f

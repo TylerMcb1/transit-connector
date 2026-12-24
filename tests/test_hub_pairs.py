@@ -12,13 +12,13 @@ from hypothesis import given, settings
 
 from transit.hubs.clustering import HubKind, build_station_hubs, build_transfer_hubs
 from transit.hubs.direction import LoopDirection
+from transit.hubs.network import load_hub_network
 from transit.hubs.pairs import (
     LoopDirections,
     ModePair,
     Network,
     RoutePair,
     build_route_pairs,
-    load_route_pairs,
 )
 from transit.hubs.stops import HubStop, RouteDirection
 from transit.ingest.gtfs import ingest_feed
@@ -141,7 +141,7 @@ def repo(tmp_path: Path) -> Iterator[DuckDBRepo]:
         yield r
 
 
-def test_load_route_pairs_drops_transfers_that_cannot_happen(repo: DuckDBRepo) -> None:
+def test_loaded_network_drops_transfers_that_cannot_happen(repo: DuckDBRepo) -> None:
     """In the fixture, Red trips start at Clark/Lake (nobody gets off there) and the only bus
     trip is a single stop (nobody gets on or off), so no transfer is possible."""
-    assert load_route_pairs(repo, CFG) == []
+    assert load_hub_network(repo, CFG).pairs == ()

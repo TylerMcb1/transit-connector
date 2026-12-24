@@ -2,17 +2,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import fields
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import TracebackType
 
 import duckdb
 
-from transit.storage.duckdb_schema import GTFS_TABLES, Column, GtfsTable, all_ddl, stored_name
+from transit.storage.duckdb_schema import (
+    GTFS_TABLES,
+    HUB_TABLES,
+    Column,
+    GtfsTable,
+    all_ddl,
+    stored_name,
+)
 from transit.storage.repo import (
     FeedMeta,
+    HubMemberRow,
+    HubMemberServiceRow,
+    HubRow,
+    HubTables,
     RailStepRow,
+    RoutePairRow,
     RouteTypeSummary,
     ServiceCoverage,
     ServiceWindow,
@@ -157,6 +170,50 @@ class DuckDBRepo:
         except Exception:
             self.con.execute("ROLLBACK")
             raise
+
+    def replace_hubs(self, tables: HubTables) -> None:
+        self.con.execute("BEGIN TRANSACTION")
+        try:
+            for table in HUB_TABLES:
+                self.con.execute(f"DELETE FROM {table}")
+            self.con.execute(
+                "INSERT INTO hub_builds VALUES ($start, $end, $built_at)",
+                {
+                    "start": tables.window.start,
+                    "end": tables.window.end,
+                    "built_at": datetime.now(UTC),
+                },
+            )
+            self._insert_rows("hubs", HubRow, tables.hubs)
+            self._insert_rows("hub_members", HubMemberRow, tables.members)
+            self._insert_rows("hub_member_services", HubMemberServiceRow, tables.services)
+            self._insert_rows("route_pairs", RoutePairRow, tables.pairs)
+            self.con.execute("COMMIT")
+        except BaseException:
+            self.con.execute("ROLLBACK")
+            raise
+
+    def _insert_rows(self, table: str, row_type: type, rows: Sequence[object]) -> None:
+        """Insert dataclass rows in one statement: each field is passed as a list and unnested.
+
+        Field names match the table's column names. Much faster than one INSERT per row.
+        """
+        if not rows:
+            return
+        names = [f.name for f in fields(row_type)]
+        columns = {
+            name: [list(v) if isinstance(v, tuple) else v for v in (getattr(r, name) for r in rows)]
+            for name in names
+        }
+        select = ", ".join(f"unnest(${n}) AS {_ident(n)}" for n in names)
+        self.con.execute(f"INSERT INTO {table} BY NAME SELECT {select}", columns)
+
+    def hub_table_counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for table in HUB_TABLES:
+            row = self.con.execute(f"SELECT count(*) FROM {table}").fetchone()
+            counts[table] = int(row[0]) if row else 0
+        return counts
 
     def _insert_table(self, agency_key: str, table: GtfsTable, csv_path: Path) -> None:
         header = read_csv_header(csv_path)

@@ -119,5 +119,10 @@ def resolve_service_window(repo: TransitRepo, settings: ServiceWindowSettings) -
         skipped.append(f"{window.start} to {window.end}: " + ", ".join(map(str, hit)))
         start += timedelta(days=7)
     if skipped:
-        log.info("service window %s to %s; skipped %s", window.start, window.end, skipped)
+        log.info(
+            "skipped holiday weeks (%s), so the service window is %s to %s",
+            "; ".join(skipped),
+            window.start,
+            window.end,
+        )
     return window

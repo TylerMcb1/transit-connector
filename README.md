@@ -32,6 +32,17 @@ npm ci
 npm run dev
 ```
 
+Build the transfer hubs from the CTA, Metra and Pace schedules (downloads each feed, then builds,
+stores and checks the hubs):
+
+```sh
+uv run python -m transit.ingest.gtfs --agency cta --no-upload
+uv run python -m transit.ingest.gtfs --agency metra --no-upload
+uv run python -m transit.ingest.gtfs --agency pace --no-upload
+uv run python -m transit.hubs build                 # writes data/hubs.geojson
+uv run python -m transit.hubs spot-check --notes    # the 8 known hubs, e.g. Union Station, O'Hare
+```
+
 ## Data sources
 
 Schedules and realtime data from CTA, Metra and Pace; ridership from the City of Chicago data portal, Metra and RTAMS; demographics from the US Census (ACS, LODES); fares and trip lengths from the FTA National Transit Database. A full list with retrieval dates and licenses will be generated in `data/SOURCES.md`.
