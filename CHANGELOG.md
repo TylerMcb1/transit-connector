@@ -11,10 +11,10 @@ database, stores them in DuckDB tables and writes a GeoJSON map file with one po
 Davis/Evanston, O'Hare and Midway, against a list of what each hub must hold, such as which
 stations share it, its lines and agencies, and its kinds of transfer; all eight pass on the
 current feeds. CI runs the same checks on rows recorded from the real feeds within 1,600 m of
-each place, since CI never downloads feeds. The checks also record three known gaps for review:
-Union Station's bus bays fall in a neighboring hub, the O'Hare Blue Line terminal has no
-transfers because the airport people mover is in no feed, and Metra's Rosemont station is too
-far from CTA Rosemont to share a hub.
+each place, since CI never downloads feeds. Union Station's own bus bays fall in a neighboring
+hub, which is to be fixed in M4, while the O'Hare Blue Line and Metra stations (linked only by
+the airport people mover) and the CTA and Metra Rosemont stations stay in separate hubs by the
+owner's decision, since those transfers are too long to score like a walk.
 
 ## 2026-12-21: Read one service window from each feed ([#10](https://github.com/TylerMcb1/transit-connector/pull/10))
 

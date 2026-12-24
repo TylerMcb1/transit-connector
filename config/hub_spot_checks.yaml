@@ -26,8 +26,8 @@ places:
       Ogilvie (Chicago OTC) seeds this hub, 395 m from Union Station, because it has more rail
       lines in range. The hub reaches Clinton (Green/Pink), 791 m from Union Station, while the
       Union Station Transit Center bus bays (about 150 m from the station) are in the Clinton
-      (Blue) hub. Both are within the rules; whether they match how riders transfer is still
-      open.
+      (Blue) hub, so the model has no transfer between Union Station and those buses. To be
+      fixed in M4, when this check will also require the bus bays.
 
   - name: Clark/Lake
     station: cta:40380
@@ -54,7 +54,7 @@ places:
     mode_pairs: [bus→train, train→bus]
     note: >-
       The Blue Line and the Pace bus terminal share a hub. Metra's Rosemont station is 1,455 m
-      away, beyond the 400 m rail radius, so it is its own hub.
+      away, too far to be a transfer, so it stays its own hub (owner's decision).
 
   - name: Jefferson Park
     station: cta:41280
@@ -82,9 +82,10 @@ places:
     mode_pairs: [bus→train, train→bus]
     note: >-
       Metra's O'Hare Transfer station and the Pace bays at the Multi-Modal Facility form the
-      O'Hare hub. The Blue Line terminal is 2,748 m away under the airport, linked by the airport
-      people mover, which is not in any feed, so the CTA O'Hare station is a hub on its own with
-      no transfers.
+      O'Hare hub. The Blue Line terminal is 2,748 m away, linked by the airport people mover,
+      which is in no feed and takes more than 10 minutes, so it cannot be scored like a walking
+      transfer. The two stay separate (owner's decision), and the CTA O'Hare station is a hub on
+      its own with no transfers.
 
   - name: Midway
     station: cta:40930
