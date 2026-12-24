@@ -3,7 +3,7 @@
 One entry per pull request, newest first. Each entry is a single paragraph of 3–5 sentences
 saying what the PR changed and why. The date is the day the PR was opened (America/Chicago).
 
-## 2026-12-24: Base the ridership impact on whole-trip journey time
+## 2026-12-24: Base the ridership impact on whole-trip journey time ([#12](https://github.com/TylerMcb1/transit-connector/pull/12))
 
 The model specification now estimates new trips from the change in a transferring rider's whole
 generalized journey time, not from the change in the transfer wait alone. Journey time adds the
